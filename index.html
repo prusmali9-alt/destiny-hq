@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Штаб</title>
+<style>
+  :root { --bg:#0e1420; --panel:#172131; --panel2:#1e2a3d; --line:#2c3a52; --text:#e8eefc; --dim:#8d9bb5;
+          --me:#3b6fe0; --me2:#26458f; --foe:#d9443f; --foe2:#8f2a27; --ally:#1f9e9a; --gold:#ffd54a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.35 -apple-system,Segoe UI,Roboto,sans-serif; overflow:hidden; }
+  header { position:absolute; top:10px; left:10px; right:10px; z-index:5; background:var(--panel); border:1px solid var(--line);
+           border-radius:16px; padding:10px 14px; display:flex; gap:12px; align-items:center; }
+  header .t { flex:1; min-width:0; }
+  header .t b { font-size:17px; }
+  header .t span { color:var(--dim); font-weight:600; }
+  .bar { height:6px; border-radius:3px; background:var(--foe); overflow:hidden; margin-top:6px; }
+  .bar i { display:block; height:100%; background:var(--me); }
+  .score { font-size:12px; color:var(--dim); display:flex; justify-content:space-between; margin-top:4px; }
+  .ib { width:40px; height:40px; border-radius:12px; border:1px solid var(--line); background:var(--panel2); color:var(--text);
+        font-size:18px; display:grid; place-items:center; cursor:pointer; }
+  nav { position:absolute; top:96px; left:10px; z-index:5; display:flex; gap:6px; }
+  nav button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:8px 14px; font-weight:700; cursor:pointer; }
+  nav button.on { background:var(--me); border-color:#6d95ff; }
+  #map { position:absolute; inset:0; touch-action:none; }
+  svg { width:100%; height:100%; display:block; }
+  .rg { stroke:#0b0f17; stroke-width:.6; vector-effect:non-scaling-stroke; cursor:pointer; }
+  .rg.target { stroke:#fff; stroke-width:2.4; filter:drop-shadow(0 0 4px #fff); }
+  .chip { cursor:pointer; }
+  .chip rect { rx:6; stroke:#fff; stroke-width:1; vector-effect:non-scaling-stroke; }
+  .chip text { fill:#fff; font-weight:800; font-size:11px; pointer-events:none; }
+  .arrow { stroke:#fff; stroke-width:1.6; stroke-dasharray:5 4; fill:none; vector-effect:non-scaling-stroke; marker-end:url(#ah); }
+  .arrow.air { stroke:#9fc3ff; }
+  .arrow.new { stroke:var(--gold); }
+  #sheet { position:absolute; left:10px; right:10px; bottom:10px; z-index:6; background:var(--panel); border:1px solid var(--line);
+           border-radius:18px; padding:12px 14px; max-height:46vh; overflow:auto; }
+  #sheet h3 { margin:0 0 8px; font-size:16px; }
+  .u { display:flex; align-items:center; gap:8px; padding:7px 4px; border-bottom:1px solid var(--line); }
+  .u:last-child { border:0; }
+  .u .nm { flex:1; } .u .cv { color:var(--dim); font-size:12px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .btn { border:0; border-radius:12px; padding:10px 14px; font-weight:800; color:#fff; background:var(--panel2); cursor:pointer; }
+  .btn.blue { background:var(--me); } .btn.green { background:#2fa35a; } .btn.red { background:var(--foe); }
+  .btn:disabled { opacity:.45; }
+  .muted { color:var(--dim); font-size:13px; }
+  #toast { position:absolute; left:50%; top:110px; transform:translateX(-50%); z-index:9; background:#000c; padding:10px 14px; border-radius:12px;
+           display:none; max-width:90vw; white-space:pre-line; }
+  #save { position:absolute; right:10px; top:96px; z-index:5; }
+  .legend { display:flex; gap:12px; font-size:12px; color:var(--dim); margin-top:6px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
+  .fc { font-weight:900; font-size:12px; paint-order:stroke; stroke:#000; stroke-width:3px; pointer-events:none; }
+  .lnk { background:none; border:0; color:#9fc3ff; font-weight:700; cursor:pointer; padding:0; }
+  .bt { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--line); }
+  #err { position:absolute; inset:0; display:none; place-items:center; text-align:center; padding:30px; font-size:16px; }
+</style>
+</head>
+<body>
+<div id="map"><svg id="svg"><defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+  <path d="M0,0 L10,5 L0,10 z" fill="#fff"/></marker></defs><g id="vp"><g id="land"></g><g id="arrows"></g><g id="chips"></g></g></svg></div>
+<header>
+  <div class="t"><b id="title">Штаб</b>
+    <div class="bar"><i id="barI" style="width:50%"></i></div>
+    <div class="score"><span id="score">Перевес —</span><span id="timer"></span></div></div>
+  <button class="ib" id="battles" title="Бои прошлого хода">⚔</button>
+  <button class="ib" id="reload" title="Обновить">⟳</button>
+</header>
+<nav><button data-tab="land" class="on">Сухопутный фронт</button><button data-tab="air">Небо</button><button data-tab="relief">Рельеф</button></nav>
+<button class="btn green" id="save" style="display:none">Сохранить приказы</button>
+<div id="sheet"><h3>Как отдать приказ</h3><div class="muted">1. Тап по своей фишке — откроется список соединений.<br>
+2. Выберите приказ — подсветятся цели.<br>3. Тап по области — идти, атаковать, поддержать или ударить.<br>4. «Сохранить приказы».</div>
+<div class="legend"><span><i style="background:var(--me)"></i>наши</span><span><i style="background:var(--ally)"></i>союзники</span><span><i style="background:var(--foe)"></i>противник</span></div></div>
+<div id="toast"></div>
+<div id="err"></div>
+<script>
+"use strict";
+const Q = new URLSearchParams(location.search), TOKEN = Q.get("t") || "", HOOK = decodeURIComponent(location.hash.slice(1));
+const $ = id => document.getElementById(id);
+let S = null, tab = "land", sel = null, pending = {}, mode = null;
+const TERR = { plain:"#6f8f4e", desert:"#b89a5a", forest:"#3f6b3a", hills:"#7f7a4a", tundra:"#8aa0a6", jungle:"#2f5e3a", mountain:"#7d6e62", urban:"#8a8f99" };
+
+function toast(t, ms = 2600) { const e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = "none", ms); }
+function fatal(t) { $("err").style.display = "grid"; $("err").textContent = t; }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const km = (a, b) => { const R = 6371, p1 = a.y * Math.PI / 180, p2 = b.y * Math.PI / 180, dl = (b.x - a.x) * Math.PI / 180;
+  const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+const k = v => v >= 1000 ? Math.round(v / 1000) + "k" : String(Math.round(v));
+
+async function ask(kind, payload) {           // post through the webhook, wait for the bot to edit the message
+  const body = { content: (kind + " " + TOKEN + (payload ? " " + JSON.stringify(payload) : "")).slice(0, 1990), username: "Штаб" };
+  if (body.content.length >= 1990) throw new Error("слишком много приказов за раз");
+  const r = await fetch(HOOK + "?wait=true", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (r.status === 429) { await sleep(2000); return ask(kind, payload); }
+  if (!r.ok) throw new Error("связь со штабом недоступна (" + r.status + ")");
+  const msg = await r.json();
+  for (let i = 0; i < 40; i++) {
+    await sleep(i < 5 ? 700 : 1200);
+    const g = await fetch(HOOK + "/messages/" + msg.id);
+    if (!g.ok) continue;
+    const m = await g.json();
+    if (m.content.startsWith("HQERR")) throw new Error(m.content.slice(6));
+    if (m.content.startsWith("HQOK") && m.attachments && m.attachments.length) {
+      const st = await (await fetch(m.attachments[0].url)).json();
+      return { text: m.content, state: st };
+    }
+  }
+  throw new Error("бот не ответил — он может быть офлайн");
+}
+
+async function load() {
+  try { $("reload").disabled = true; const r = await ask("HQREQ"); S = r.state; draw(); }
+  catch (e) { if (!S) fatal("Штаб недоступен: " + e.message); else toast(e.message); }
+  finally { $("reload").disabled = false; }
+}
+
+// ---------- projection and drawing
+let proj, view = { x: 0, y: 0, s: 1 };
+function project() {
+  const pts = Object.values(S.regions).filter(r => !r.rim);
+  const xs = pts.map(r => r.x), ys = pts.map(r => r.y);
+  const lat0 = (Math.min(...ys) + Math.max(...ys)) / 2, c = Math.cos(lat0 * Math.PI / 180);
+  const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 1;
+  const W = innerWidth, H = innerHeight, sc = Math.min(W / ((x1 - x0) * c), (H - 150) / (y1 - y0));
+  proj = (lon, lat) => [(lon - x0) * c * sc + (W - (x1 - x0) * c * sc) / 2, (y1 - lat) * sc + 120];
+}
+function el(tag, attrs, parent) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const a in attrs) e.setAttribute(a, attrs[a]); if (parent) parent.appendChild(e); return e; }
+function fill(r) {
+  if (tab === "relief") return TERR[r.t] || "#555";
+  if (!r.s) return "#262b34";
+  if (r.s === S.me.side) return r.own ? "var(--me)" : "var(--me2)";
+  return r.own ? "var(--foe)" : "var(--foe2)";
+}
+function draw() {
+  project();
+  const w = S.war, mine = w.score;
+  $("title").innerHTML = `${S.me.name} <span>против</span> ${(S.me.side === "a" ? w.d : w.a).join(", ")}`;
+  $("barI").style.width = Math.max(3, Math.min(97, 50 + mine / 2)) + "%";
+  $("score").textContent = `Наш перевес ${mine >= 0 ? "+" : ""}${Math.round(mine)}% · ход ${w.turn}`;
+  const land = $("land"), chips = $("chips"); land.innerHTML = ""; chips.innerHTML = "";
+  const targets = validTargets();
+  for (const [id, r] of Object.entries(S.regions)) {
+    for (const ring of r.shape) {
+      const d = "M" + ring.map(p => proj(p[0], p[1]).map(v => v.toFixed(1)).join(",")).join("L") + "Z";
+      const p = el("path", { d, class: "rg" + (targets.has(id) ? " target" : ""), fill: fill(r), opacity: r.rim ? .55 : 1 }, land);
+      p.onclick = () => clickRegion(id);
+    }
+    if (r.cap && !r.rim) { const [x, y] = proj(r.x, r.y); el("text", { x, y: y + 4, "text-anchor": "middle", fill: "var(--gold)", "font-size": 14 }, land).textContent = "★"; }
+    if (r.as && !r.rim) { const [x, y] = proj(r.x, r.y); const t = el("text", { x, y: y + 22, "text-anchor": "middle", fill: "#fff", "font-size": 10, "font-weight": 700 }, land);
+      t.textContent = "штурм " + r.as[1] + "%"; }
+  }
+  // chips: own groups, allies, enemy
+  const groups = {};
+  for (const u of S.units) { const air = S.air.includes(u.k); if ((tab === "air") !== air || u.k === "fleet") continue;
+    (groups[u.loc] = groups[u.loc] || []).push(u); }
+  for (const [loc, us] of Object.entries(groups)) {
+    if (!loc) continue;
+    const ico = tab === "air" ? "✈ " : us.some(u => u.k === "tank") ? "▰ " : "";
+    chip(loc, 0, "var(--me)", `${ico}${S.me.name.replace(/^ЧВК \[(\w+)\].*/, "$1").slice(0, 3).toUpperCase()} ${us.length} · ${k(us.reduce((a, u) => a + u.cv, 0))}`, () => openGroup(loc));
+  }
+  if (tab !== "relief") {
+    for (const [loc, a] of Object.entries(S.allies)) chip(loc, 1, "var(--ally)", `${a.who.slice(0, 3).toUpperCase()} ${a.n} · ${k(a.cv)}`, () => clickRegion(loc));
+    for (const [loc, f] of Object.entries(S.foe)) chip(loc, -1, "var(--foe)", `~${k(f.cv)}`, () => clickRegion(loc));
+  }
+  if (sel && mode) {                          // expected attack ratio on each highlighted target
+    const att = sel.us.filter(u => sel.ids.has(u.id)).reduce((a, u) => a + u.cv, 0);
+    for (const id of targets) {
+      const r = S.regions[id], f = S.foe[id]; if (!f || mode !== "move") continue;
+      const ratio = att / (Math.max(60, f.cv) * (S.tdef[r.t] || 1) * (r.cap ? 1.25 : 1));
+      const [x, y] = proj(r.x, r.y), col = ratio >= 2.5 ? "#4fdc8a" : ratio >= 1.3 ? "#ffd54a" : "#ff6b6b";
+      el("text", { x, y: y - 16, "text-anchor": "middle", fill: col, class: "fc" }, chips).textContent = "×" + ratio.toFixed(1);
+    }
+  }
+  const rear = (groups[""] || []);
+  $("sheetRear") && $("sheetRear").remove();
+  drawArrows();
+  if (!sel) idleSheet(rear);
+  $("save").style.display = Object.keys(pending).length ? "block" : "none";
+  $("save").textContent = `Сохранить приказы (${Object.keys(pending).length})`;
+}
+function chip(loc, row, color, text, onclick) {
+  const r = S.regions[loc]; if (!r) return;
+  const [x, y] = proj(r.x, r.y), g = el("g", { class: "chip", transform: `translate(${x},${y + row * 18 - 9})` }, $("chips"));
+  const w = text.length * 6.6 + 12;
+  el("rect", { x: -w / 2, y: -8, width: w, height: 17, fill: color }, g);
+  el("text", { x: 0, y: 4, "text-anchor": "middle" }, g).textContent = text;
+  g.onclick = e => { e.stopPropagation(); onclick(); };
+}
+function drawArrows() {
+  const ar = $("arrows"); ar.innerHTML = "";
+  for (const u of S.units) {
+    const o = pending[u.id] || u.o, t = o && (o.to || o.at);
+    if (!t || !u.loc || t === u.loc || !S.regions[t] || !S.regions[u.loc]) continue;
+    const [x1, y1] = proj(S.regions[u.loc].x, S.regions[u.loc].y), [x2, y2] = proj(S.regions[t].x, S.regions[t].y);
+    el("path", { d: `M${x1},${y1} Q${(x1 + x2) / 2},${Math.min(y1, y2) - 30} ${x2},${y2}`,
+                 class: "arrow" + (S.air.includes(u.k) ? " air" : "") + (pending[u.id] ? " new" : "") }, ar);
+  }
+}
+
+// ---------- orders
+const NAMES = { move: "Идти / атаковать", strike: "Удар", entrench: "Окапываться", rebase: "Перебазирование", support: "Поддержка" };
+function ordersFor(us) {
+  const air = us.every(u => S.air.includes(u.k));
+  if (air) return ["rebase", "support", "strike"];
+  return us.some(u => S.strike.includes(u.k)) ? ["move", "strike", "entrench"] : ["move", "entrench"];
+}
+function idleSheet(rear) {
+  const s = $("sheet");
+  s.innerHTML = `<h3>${tab === "air" ? "Небо" : tab === "relief" ? "Рельеф" : "Сухопутный фронт"}</h3>
+    <div class="muted">Тап по своей синей фишке — выбрать соединения. Тап по области — посмотреть её.</div>`;
+  if (rear.length) { const b = document.createElement("button"); b.className = "btn blue"; b.style.marginTop = "10px";
+    b.textContent = `В тылу: ${rear.length} соед. · ${k(rear.reduce((a, u) => a + u.cv, 0))}`; b.onclick = () => openGroup(""); s.appendChild(b); }
+}
+function openGroup(loc) {
+  const us = S.units.filter(u => u.loc === loc && ((tab === "air") === S.air.includes(u.k)) && u.k !== "fleet");
+  sel = { loc, ids: new Set(us.filter(u => u.ready).map(u => u.id)), us }; mode = null;
+  renderSheet();
+}
+function renderSheet() {
+  const s = $("sheet"), r = S.regions[sel.loc];
+  s.innerHTML = `<h3>${r ? r.n : "Тыл"} <span class="muted">· ${sel.us.length} соед.</span>
+    <button class="lnk" id="selAll" style="float:right">${sel.ids.size ? "снять все" : "выбрать все"}</button></h3>`;
+  s.querySelector("#selAll").onclick = () => { sel.ids = sel.ids.size ? new Set() : new Set(sel.us.filter(u => u.ready).map(u => u.id)); renderSheet(); };
+  for (const u of sel.us) {
+    const row = document.createElement("label"); row.className = "u";
+    const o = pending[u.id] || u.o, t = o && (o.to || o.at);
+    row.innerHTML = `<input type="checkbox" ${sel.ids.has(u.id) ? "checked" : ""} ${u.ready ? "" : "disabled"}>
+      <span class="nm">${u.n}${u.ready ? "" : " · ⏳"}</span><span class="cv">${k(u.cv)} · окоп ${u.ent}${o && o.t ? " · " + (NAMES[o.t] || o.t) + (t ? " → " + (S.regions[t] ? S.regions[t].n : "") : "") : ""}</span>`;
+    row.querySelector("input").onchange = e => { e.target.checked ? sel.ids.add(u.id) : sel.ids.delete(u.id); };
+    s.appendChild(row);
+  }
+  const row = document.createElement("div"); row.className = "row";
+  for (const o of ordersFor(sel.us)) {
+    const b = document.createElement("button"); b.className = "btn " + (o === "move" ? "blue" : o === "strike" ? "red" : "");
+    b.textContent = NAMES[o] + (mode === o ? " ✓" : ""); b.onclick = () => pick(o); row.appendChild(b);
+  }
+  const x = document.createElement("button"); x.className = "btn"; x.textContent = "Снять приказ";
+  x.onclick = () => { for (const id of sel.ids) pending[id] = { t: "entrench" }; mode = null; draw(); renderSheet(); toast("Приказы сняты: войска окопаются."); };
+  row.appendChild(x);
+  const c = document.createElement("button"); c.className = "btn"; c.textContent = "Закрыть"; c.onclick = () => { sel = null; mode = null; draw(); };
+  row.appendChild(c); s.appendChild(row);
+  if (mode) { const m = document.createElement("div"); m.className = "muted"; m.style.marginTop = "8px";
+    m.textContent = "Выберите подсвеченную область на карте."; s.appendChild(m); }
+}
+function pick(o) {
+  if (!sel.ids.size) return toast("Отметьте соединения.");
+  if (o === "entrench") { for (const id of sel.ids) pending[id] = { t: "entrench" }; mode = null; draw(); renderSheet(); return; }
+  mode = o; draw(); renderSheet();
+  if (!validTargets().size) toast("Нет доступных целей для этого приказа.");
+}
+function validTargets() {
+  const out = new Set(); if (!sel || !mode) return out;
+  const side = S.me.side, R = S.regions, from = R[sel.loc];
+  const us = sel.us.filter(u => sel.ids.has(u.id)), air = us.every(u => S.air.includes(u.k));
+  for (const [id, r] of Object.entries(R)) {
+    if (r.rim) continue;
+    if (air) {
+      if (mode === "rebase") { if (r.s === side && r.own) out.add(id); continue; }
+      if (!from) continue;
+      const lim = Math.max(...us.map(u => S.ranges[u.k] || 0));
+      if (km(from, r) <= lim && (r.s !== side || r.adj.some(a => R[a] && R[a].s && R[a].s !== side))) out.add(id);
+      continue;
+    }
+    if (!from) { if (mode === "move" && r.s === side) out.add(id); continue; }
+    if (!from.adj.includes(id) && !(mode === "strike" && id === sel.loc)) continue;
+    if (mode === "move" && (r.s === side || (r.s && r.s !== side && us.every(u => S.capture.includes(u.k))))) out.add(id);
+    if (mode === "strike" && r.s && r.s !== side) out.add(id);
+  }
+  return out;
+}
+function clickRegion(id) {
+  if (sel && mode && validTargets().has(id)) {
+    const key = mode === "support" || mode === "strike" ? "at" : "to";
+    for (const uid of sel.ids) pending[uid] = { t: mode, [key]: id };
+    toast(`${NAMES[mode]} → ${S.regions[id].n}: ${sel.ids.size} соед.`); mode = null; draw(); renderSheet(); return;
+  }
+  const r = S.regions[id], f = S.foe[id], a = S.allies[id];
+  toast(`${r.n}\n${({plain:"Равнина",desert:"Пустыня",forest:"Лес",hills:"Холмы",tundra:"Тундра",jungle:"Джунгли",mountain:"Горы",urban:"Город"})[r.t] || r.t}`
+        + (f ? `\nПротивник ~${k(f.cv)} (${f.n})` : "") + (a ? `\n${a.who}: ${a.n} соед.` : "") + (r.as ? `\nШтурм ${r.as[1]}%` : ""));
+}
+async function save() {
+  const items = Object.entries(pending).map(([id, o]) => [Number(id), o]);
+  if (!items.length) return;
+  $("save").disabled = true; let ok = 0, errs = [];
+  try {
+    for (let i = 0; i < items.length; i += 12) {
+      const r = await ask("HQORD", items.slice(i, i + 12));
+      const lines = r.text.split("\n"); ok += Number(lines[0].split(" ")[1] || 0); errs = errs.concat(lines.slice(1)); S = r.state;
+    }
+    pending = {}; sel = null; mode = null; draw();
+    toast(`Сохранено приказов: ${ok}` + (errs.length ? "\n" + errs.slice(0, 6).join("\n") : ""), errs.length ? 6000 : 2600);
+  } catch (e) { toast("Не сохранено: " + e.message, 5000); }
+  finally { $("save").disabled = false; }
+}
+
+// ---------- pan and zoom
+(function () {
+  const svg = $("svg"), vp = $("vp"); let drag = null, pts = new Map(), pinch = null;
+  const apply = () => vp.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.s})`);
+  svg.addEventListener("wheel", e => { e.preventDefault(); const f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    view.x = e.clientX - (e.clientX - view.x) * f; view.y = e.clientY - (e.clientY - view.y) * f; view.s *= f; apply(); }, { passive: false });
+  svg.addEventListener("pointerdown", e => { pts.set(e.pointerId, e); drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; });
+  svg.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e);
+    if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (pinch) { const f = d / pinch; const cx = (a.clientX + b.clientX) / 2, cy = (a.clientY + b.clientY) / 2;
+        view.x = cx - (cx - view.x) * f; view.y = cy - (cy - view.y) * f; view.s *= f; apply(); } pinch = d; return; }
+    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) drag.moved = true;
+      if (drag.moved) { view.x = drag.vx + dx; view.y = drag.vy + dy; apply(); } }
+  });
+  const up = e => { pts.delete(e.pointerId); pinch = null; if (pts.size === 0) drag = null; };
+  svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+  svg.addEventListener("click", e => { if (drag && drag.moved) e.stopPropagation(); }, true);
+})();
+
+setInterval(() => { if (!S) return; const s = Math.max(0, S.war.next - Date.now() / 1000);
+  $("timer").textContent = `ход через ${Math.floor(s / 3600)} ч ${Math.floor(s % 3600 / 60)} мин`; }, 1000);
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b)); tab = b.dataset.tab; sel = null; mode = null; draw(); });
+$("reload").onclick = load; $("save").onclick = save;
+$("battles").onclick = () => {
+  if (!S) return; sel = null; mode = null; draw();
+  const b = S.war.last || [], s = $("sheet");
+  s.innerHTML = `<h3>Бои прошлого хода</h3>` + (b.length ? b.map(x => `<div class="bt"><span>${x.side === S.me.side ? "⚔" : "🛡"} ${
+    (S.regions[x.region] || { n: x.region }).n}</span><span class="muted">${x.ratio}× · штурм ${Math.round(x.progress)}%${x.captured ? " · <b>взят</b>" : ""}</span></div>`).join("")
+    : `<div class="muted">Боёв ещё не было.</div>`);
+};
+addEventListener("resize", () => S && draw());
+if (!TOKEN || !HOOK.startsWith("https://discord.com/api/webhooks/")) fatal("Откройте штаб по ссылке из бота: !war → война → «Откройте Штаб».");
+else load();
+</script>
+</body>
+</html>
