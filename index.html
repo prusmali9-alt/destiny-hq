@@ -204,10 +204,11 @@ function drawArrows() {
 }
 
 // ---------- orders
-const NAMES = { move: "Идти / атаковать", strike: "Удар", entrench: "Окапываться", rebase: "Перебазирование", support: "Поддержка" };
+const NAMES = { move: "Идти / атаковать", strike: "Удар", entrench: "Окапываться", rebase: "Перебазирование", support: "Поддержка", drop: "Десант" };
 function ordersFor(us) {
   const air = us.every(u => S.air.includes(u.k));
   if (air) return ["rebase", "support", "strike"];
+  if (us.length && us.every(u => u.k === "airborne")) return ["move", "drop", "entrench"];
   return us.some(u => S.strike.includes(u.k)) ? ["move", "strike", "entrench"] : ["move", "entrench"];
 }
 function idleSheet(rear) {
@@ -231,7 +232,7 @@ function renderSheet() {
     const row = document.createElement("label"); row.className = "u";
     const o = pending[u.id] || u.o, t = o && (o.to || o.at);
     row.innerHTML = `<input type="checkbox" ${sel.ids.has(u.id) ? "checked" : ""} ${u.ready ? "" : "disabled"}>
-      <span class="nm">${u.n}${u.ready ? "" : " · ⏳"}</span><span class="cv">${k(u.cv)} · окоп ${u.ent}${o && o.t ? " · " + (NAMES[o.t] || o.t) + (t ? " → " + (S.regions[t] ? S.regions[t].n : "") : "") : ""}</span>`;
+      <span class="nm">${u.n} ${"★".repeat(u.st || 0)}${u.ready ? "" : " · ⏳"}${u.max && u.cv < u.max * .98 ? ` <span class="muted">${Math.round(u.cv / u.max * 100)}%</span>` : ""}${u.cd ? ` <span class="muted">десант через ${u.cd}</span>` : ""}</span><span class="cv">${k(u.cv)} · окоп ${u.ent}${o && o.t ? " · " + (NAMES[o.t] || o.t) + (t ? " → " + (S.regions[t] ? S.regions[t].n : "") : "") : ""}</span>`;
     row.querySelector("input").onchange = e => { e.target.checked ? sel.ids.add(u.id) : sel.ids.delete(u.id); };
     s.appendChild(row);
   }
@@ -268,6 +269,7 @@ function validTargets() {
       continue;
     }
     if (!from) { if (mode === "move" && r.s === side) out.add(id); continue; }
+    if (mode === "drop") { if (r.s && r.s !== side && km(from, r) <= S.drop_km && !us.some(u => u.cd)) out.add(id); continue; }
     if (mode === "strike" && us.every(u => u.k === "missile")) { if (r.s && r.s !== side && km(from, r) <= S.ranges.missile) out.add(id); continue; }
     if (!from.adj.includes(id) && !(mode === "strike" && id === sel.loc)) continue;
     if (mode === "move" && (r.s === side || (r.s && r.s !== side && us.every(u => S.capture.includes(u.k))))) out.add(id);
@@ -277,7 +279,7 @@ function validTargets() {
 }
 function clickRegion(id) {
   if (sel && mode && validTargets().has(id)) {
-    const key = mode === "support" || mode === "strike" ? "at" : "to";
+    const key = mode === "support" || mode === "strike" || mode === "drop" ? "at" : "to";
     for (const uid of sel.ids) pending[uid] = { t: mode, [key]: id };
     toast(`${NAMES[mode]} → ${S.regions[id].n}: ${sel.ids.size} соед.`); mode = null; draw(); renderSheet(); return;
   }
