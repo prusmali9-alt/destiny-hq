@@ -24,16 +24,17 @@
   nav button.on { background:linear-gradient(180deg,#fff,#bdbdbd); color:#000; border-color:#fff; }
   #map { position:absolute; inset:0; touch-action:none; }
   svg { width:100%; height:100%; display:block; }
-  .rg { stroke-opacity:.6; stroke-width:.8; stroke-linejoin:round; cursor:pointer; }
+  .rg { stroke-width:1.6; stroke-linejoin:round; cursor:pointer; }
+  .rgl { fill:none; stroke-opacity:.35; stroke-width:.7; stroke-linejoin:round; pointer-events:none; }
   .wd { fill:url(#gLand); stroke:#8a8a8a; stroke-opacity:.7; stroke-width:.7; stroke-linejoin:round; pointer-events:none; }
-  .bd0 { fill:none; stroke:#000; stroke-opacity:.6; stroke-width:4; stroke-linejoin:round; pointer-events:none; }
-  .bd { fill:none; stroke:#fff; stroke-width:1.6; stroke-linejoin:round; pointer-events:none; }
+  .bd0 { fill:none; stroke:#fff; stroke-width:3; stroke-linejoin:round; pointer-events:none; }
+  .bd { fill:none; stroke:#000; stroke-width:3; stroke-dasharray:7 5; stroke-linejoin:round; pointer-events:none; }
   .grat { fill:none; stroke:#fff; stroke-opacity:.07; stroke-width:.6; pointer-events:none; }
   .rn { fill:#fff; font-size:10px; font-weight:700; text-anchor:middle; paint-order:stroke; stroke:#000; stroke-width:3px; opacity:.8; pointer-events:none; }
   .cn { fill:#fff; font-size:9px; text-anchor:middle; paint-order:stroke; stroke:#000; stroke-width:2.5px; pointer-events:none; }
   .city { fill:#fff; stroke:#000; stroke-width:.8; pointer-events:none; }
   .star { fill:#fff; font-size:15px; paint-order:stroke; stroke:#000; stroke-width:3px; pointer-events:none; }
-  .rg.target { stroke:#fff; stroke-width:2.4; filter:drop-shadow(0 0 4px #fff); }
+  .rgl.target { stroke:#fff; stroke-width:2.4; filter:drop-shadow(0 0 4px #fff); }
   .chip { cursor:pointer; }
   .chip rect { rx:6; stroke-width:1; }
   .chip text { font-weight:800; font-size:11px; pointer-events:none; }
@@ -75,9 +76,9 @@
   <linearGradient id="gMe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#b8b8b8"/></linearGradient>
   <linearGradient id="gMe2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfcfcf"/><stop offset="1" stop-color="#8f8f8f"/></linearGradient>
   <linearGradient id="gChip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c4c4c4"/></linearGradient>
-  <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#151515"/><rect width="2" height="6" fill="#4a4a4a"/></pattern>
-  <pattern id="hatch2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#2a2a2a"/><rect width="2" height="6" fill="#6a6a6a"/></pattern>
-  </defs><g id="vp"><g id="globe"></g><g id="land"></g><g id="names"></g><g id="arrows"></g><g id="chips"></g></g></svg></div>
+  <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#161616"/><rect width="1.5" height="6" fill="#3a3a3a"/></pattern>
+  <pattern id="hatch2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#262626"/><rect width="1.5" height="6" fill="#555"/></pattern>
+  </defs><g id="vp"><g id="globe"></g><g id="land"></g><g id="lines"></g><g id="names"></g><g id="arrows"></g><g id="chips"></g></g></svg></div>
 <header>
   <div class="t"><b id="title">Штаб</b>
     <div class="bar"><i id="barI" style="width:50%"></i></div>
@@ -199,8 +200,8 @@ function draw() {
   $("title").innerHTML = `${S.me.name} <span>против</span> ${(S.me.side === "a" ? w.d : w.a).join(", ")}`;
   $("barI").style.width = Math.max(3, Math.min(97, 50 + mine / 2)) + "%";
   $("score").textContent = `Наш перевес ${mine >= 0 ? "+" : ""}${Math.round(mine)}% · ход ${w.turn}`;
-  const globe = $("globe"), land = $("land"), chips = $("chips"), names = $("names");
-  globe.innerHTML = ""; land.innerHTML = ""; chips.innerHTML = ""; names.innerHTML = "";
+  const globe = $("globe"), land = $("land"), chips = $("chips"), names = $("names"), lines = $("lines");
+  globe.innerHTML = ""; land.innerHTML = ""; chips.innerHTML = ""; names.innerHTML = ""; lines.innerHTML = "";
   el("circle", { cx: G.cx, cy: G.cy, r: G.R, fill: "url(#gSea)" }, globe);
   for (let lo = -180; lo < 180; lo += 30) el("path", { d: linePath(Array.from({ length: 37 }, (_, i) => [lo, -90 + i * 5])), class: "grat" }, globe);
   for (let la = -60; la <= 60; la += 30) el("path", { d: linePath(Array.from({ length: 73 }, (_, i) => [-180 + i * 5, la])), class: "grat" }, globe);
@@ -210,8 +211,11 @@ function draw() {
   for (const [id, r] of Object.entries(S.regions)) {
     for (const ring of r.shape) {
       const d = ringPath(ring); if (!d) continue;
-      const p = el("path", { d, class: "rg" + (targets.has(id) ? " target" : ""), fill: fill(r), stroke: r.s && r.s !== S.me.side ? "#fff" : "#000", opacity: r.rim ? .5 : tab === "sea" && !r.sea ? .3 : 1 }, land);
+      const f = fill(r), op = r.rim ? .5 : tab === "sea" && !r.sea ? .3 : 1;
+      // the fill is also stroked in its own colour: shapes were simplified one by one, this seals the seams between them
+      const p = el("path", { d, class: "rg", fill: f, stroke: f, opacity: op }, land);
       p.onclick = () => clickRegion(id);
+      el("path", { d, class: "rgl" + (targets.has(id) ? " target" : ""), stroke: r.s && r.s !== S.me.side ? "#fff" : "#000", opacity: op }, lines);
     }
     const c = at(r); if (!c || r.rim) continue;
     sides.add(id.split("-")[0]);
@@ -225,7 +229,7 @@ function draw() {
     if (r.wx && close) el("text", { x: x + 14, y: y - 10, "font-size": 12 }, names).textContent = r.wx;
     if (r.as) el("text", { x, y: y + 30, class: "cn", "font-weight": 800 }, names).textContent = "штурм " + r.as[1] + "%";
   }
-  for (const code of sides) for (const ring of (S.borders || {})[code] || []) {   // state borders of the countries at war
+  for (const ring of Object.values(S.borders || {}).flat()) {   // each side's outline: where they meet is the front line
     const d = ringPath(ring); if (!d) continue;
     el("path", { d, class: "bd0" }, names); el("path", { d, class: "bd" }, names); }
   el("circle", { cx: G.cx, cy: G.cy, r: G.R, fill: "url(#gShade)", "pointer-events": "none" }, names);
