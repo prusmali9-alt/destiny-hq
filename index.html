@@ -153,6 +153,9 @@ function draw() {
       p.onclick = () => clickRegion(id);
     }
     if (r.cap && !r.rim) { const [x, y] = proj(r.x, r.y); el("text", { x, y: y + 4, "text-anchor": "middle", fill: "var(--gold)", "font-size": 14 }, land).textContent = "★"; }
+    if (r.city && !r.rim) { const [x, y] = proj(r.x, r.y), big = r.city[1];
+      if (!r.cap) el("circle", { cx: x, cy: y + 2, r: 2 + Math.min(4, big), fill: "#fff", stroke: "#000", "stroke-width": .8, "pointer-events": "none" }, land);
+      el("text", { x, y: y + 16 + Math.min(4, big), "text-anchor": "middle", fill: "#fff", "font-size": 9, opacity: .85, "pointer-events": "none" }, land).textContent = r.city[0]; }
     if (r.wx && !r.rim) { const [x, y] = proj(r.x, r.y); el("text", { x: x + 14, y: y - 10, "font-size": 12 }, land).textContent = r.wx; }
     if (r.as && !r.rim) { const [x, y] = proj(r.x, r.y); const t = el("text", { x, y: y + 22, "text-anchor": "middle", fill: "#fff", "font-size": 10, "font-weight": 700 }, land);
       t.textContent = "штурм " + r.as[1] + "%"; }
@@ -175,7 +178,7 @@ function draw() {
     const att = sel.us.filter(u => sel.ids.has(u.id)).reduce((a, u) => a + u.cv, 0);
     for (const id of targets) {
       const r = S.regions[id], f = S.foe[id]; if (!f || mode !== "move") continue;
-      const ratio = att / (Math.max(60, f.cv) * (S.tdef[r.t] || 1) * (r.cap ? 1.25 : 1));
+      const ratio = att / (Math.max(60, f.cv) * (S.tdef[r.t] || 1) * (r.cap ? 1.25 : 1) * (r.city ? 1 + Math.min(.3, .05 * r.city[1]) : 1));
       const [x, y] = proj(r.x, r.y), col = ratio >= 2.5 ? "#4fdc8a" : ratio >= 1.3 ? "#ffd54a" : "#ff6b6b";
       el("text", { x, y: y - 16, "text-anchor": "middle", fill: col, class: "fc" }, chips).textContent = "×" + ratio.toFixed(1);
     }
@@ -281,7 +284,7 @@ function validTargets() {
     }
     if (!from) { if (mode === "move" && r.s === side) out.add(id); continue; }
     if (mode === "drop") { if (r.s && r.s !== side && km(from, r) <= S.drop_km && !us.some(u => u.cd)) out.add(id); continue; }
-    if (mode === "strike" && us.every(u => u.k === "missile")) { if (r.s && r.s !== side && km(from, r) <= S.ranges.missile) out.add(id); continue; }
+    if (mode === "strike" && us.every(u => S.rocket.includes(u.k))) { if (r.s && r.s !== side && km(from, r) <= Math.min(...us.map(u => S.ranges[u.k]))) out.add(id); continue; }
     if (!from.adj.includes(id) && !(mode === "strike" && id === sel.loc)) continue;
     if (mode === "move" && (r.s === side || (r.s && r.s !== side && us.every(u => S.capture.includes(u.k))))) out.add(id);
     if (mode === "strike" && r.s && r.s !== side) out.add(id);
@@ -296,7 +299,7 @@ function clickRegion(id) {
   }
   const r = S.regions[id], f = S.foe[id], a = S.allies[id], fs = (S.fs || {})[id];
   toast(`${r.n}\n${({plain:"Равнина",desert:"Пустыня",forest:"Лес",hills:"Холмы",tundra:"Тундра",jungle:"Джунгли",mountain:"Горы",urban:"Город"})[r.t] || r.t}`
-        + (r.sea ? " · побережье" : "") + (f ? `\nПротивник ~${k(f.cv)} (${f.n})` : "") + (fs ? `\nВражеский флот ~${k(fs.cv)} (${fs.n})` : "") + (a ? `\n${a.who}: ${a.n} соед.` : "") + (r.as ? `\nШтурм ${r.as[1]}%` : ""));
+        + (r.sea ? " · побережье" : "") + (r.city ? `\n🏙 ${r.city[0]} · ${r.city[1]} млн · оборона +${Math.round(Math.min(.3, .05 * r.city[1]) * 100)}%` : "") + (f ? `\nПротивник ~${k(f.cv)} (${f.n})` : "") + (fs ? `\nВражеский флот ~${k(fs.cv)} (${fs.n})` : "") + (a ? `\n${a.who}: ${a.n} соед.` : "") + (r.as ? `\nШтурм ${r.as[1]}%` : ""));
 }
 async function save() {
   const items = Object.entries(pending).map(([id, o]) => [Number(id), o]);
@@ -343,7 +346,9 @@ $("battles").onclick = () => {
   const b = S.war.last || [], s = $("sheet");
   s.innerHTML = `<h3>Бои прошлого хода</h3>` + (b.length ? b.map(x => `<div class="bt"><span>${x.side === S.me.side ? "⚔" : "🛡"} ${
     (S.regions[x.region] || { n: x.region }).n}</span><span class="muted">${x.ratio}× · штурм ${Math.round(x.progress)}%${x.captured ? " · <b>взят</b>" : ""}</span></div>`).join("")
-    : `<div class="muted">Боёв ещё не было.</div>`);
+    : `<div class="muted">Боёв ещё не было.</div>`)
+    + (S.fallen || []).map(x => `<div class="bt"><span>🏳 ${(S.regions[x[0]] || {}).city ? S.regions[x[0]].city[0] : x[0]}</span><span class="muted">город пал</span></div>`).join("")
+    + (S.cities || []).map(x => `<div class="bt"><span>🏙 ${(S.regions[x[0]] || {}).city ? S.regions[x[0]].city[0] : x[0]}</span><span class="muted">удар по городу · мораль −${x[2]}</span></div>`).join("");
 };
 addEventListener("resize", () => S && draw());
 if (!TOKEN || !HOOK.startsWith("https://discord.com/api/webhooks/")) fatal("Откройте штаб по ссылке из бота: !war → война → «Открыть Штаб».");
