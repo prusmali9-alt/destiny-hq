@@ -154,11 +154,11 @@ function aim() {                              // centre on the front line (or bo
   if (pts.length < 3) pts = all.map(([, r]) => r);
   const lon = pts.reduce((a, r) => a + r.x, 0) / pts.length, lat = pts.reduce((a, r) => a + r.y, 0) / pts.length;
   const far = Math.max(...pts.map(r => km({ x: lon, y: lat }, r))) / 6371;
-  const half = Math.min(innerWidth, innerHeight - 160) / 2;
-  G = { lon, lat, R: Math.max(half * 0.9, half / Math.sin(Math.min(1.3, far * 1.15 + 0.03))) };
+  const half = Math.max(150, Math.min(innerWidth, innerHeight - 160) / 2);  // the page may still be tiny while loading
+  G = { lon, lat, R: Math.max(half * 0.9, half / Math.sin(Math.min(1.3, far * 1.15 + 0.03))), auto: true };
 }
 function project() {
-  if (!G) aim();
+  if (!G || !(G.R > 0)) aim();
   const W = innerWidth, H = innerHeight, cx = W / 2, cy = (H + 110) / 2, R = G.R;
   const l0 = G.lon * RAD, sp0 = Math.sin(G.lat * RAD), cp0 = Math.cos(G.lat * RAD);
   // returns [x, y, visible]; a point behind the horizon is pulled onto the rim so outlines close cleanly
@@ -240,8 +240,7 @@ function draw() {
     (groups[u.loc] = groups[u.loc] || []).push(u); }
   for (const [loc, us] of Object.entries(groups)) {
     if (!loc) continue;
-    const ico = tab === "air" ? "✈ " : tab === "sea" ? "⚓ " : us.some(u => u.k === "tank") ? "▰ " : "";
-    chip(loc, 0, "me", `${ico}${S.me.name.replace(/^ЧВК \[(\w+)\].*/, "$1").slice(0, 3).toUpperCase()} ${us.length} · ${k(us.reduce((a, u) => a + u.cv, 0))}`, () => openGroup(loc));
+    chip(loc, 0, "me", `${mix(us)} · ${k(us.reduce((a, u) => a + u.cv, 0))}`, () => openGroup(loc));
   }
   if (tab === "sea") for (const [loc, f] of Object.entries(S.fs || {})) chip(loc, -1, "foe", `⚓ ~${k(f.cv)}`, () => clickRegion(loc));
   else if (tab !== "relief") {
@@ -290,11 +289,23 @@ function ordersFor(us) {
   if (us.length && us.every(u => u.k === "airborne")) return ["move", "drop", "entrench"];
   return us.some(u => S.strike.includes(u.k)) ? ["move", "strike", "entrench"] : ["move", "entrench"];
 }
+// short Russian army abbreviations for the chips: what stands there, not just how many
+const ABBR = { tank: "ТД", motor: "МСБр", infantry: "ПД", airborne: "ВДВ", recon: "РБ", engineers: "ИБр", arty: "АП", sam: "ПВО",
+  ew: "РЭБ", missile: "ОТРК", cruise: "КР", air: "ИАК", bomber: "БАП", heli: "ВП", drone: "БПЛА", fleet: "ФЛОТ" };
+function mix(us) {
+  const n = {}; for (const u of us) n[u.k] = (n[u.k] || 0) + 1;
+  const parts = Object.entries(n).sort((a, b) => b[1] - a[1]).map(([r, c]) => (ABBR[r] || r) + (c > 1 ? " ×" + c : ""));
+  return parts.length > 3 ? parts.slice(0, 3).join(" · ") + ` +${parts.length - 3}` : parts.join(" · ");
+}
+function legend() {
+  const here = [...new Set(S.units.filter(u => kindOf(u) === tk()).map(u => u.k))];
+  return here.length ? `<div class="muted" style="margin-top:6px">${here.map(r => `<b>${ABBR[r] || r}</b> — ${S.roles[r] || r}`).join(" · ")}</div>` : "";
+}
 function idleSheet(rear) {
   const s = $("sheet");
   s.innerHTML = `<h3>${tab === "air" ? "Небо" : tab === "sea" ? "Море" : tab === "relief" ? "Рельеф" : "Сухопутный фронт"}</h3>
     <div class="muted">${tab === "sea" ? `Яркие области — побережье. Флот выходит в район до ${S.sail_km} км, обстреливает берег и поддерживает бои в ${S.ranges.fleet} км; вражеские корабли в этом радиусе вступают в бой.`
-      : "Тап по своей синей фишке — выбрать соединения. Тап по области — посмотреть её."}</div>`
+      : "Тап по своей белой фишке — выбрать соединения. Тап по области — посмотреть её."}</div>` + legend()
     + (tab === "sea" && (S.naval || []).length ? `<div class="muted" style="margin-top:6px">Прошлый ход на море: ${S.naval.slice(0, 6).map(n => `${(S.regions[n[1]] || { n: n[1] }).n} −${k(n[2])}`).join(" · ")}</div>` : "");
   if (rear.length) { const b = document.createElement("button"); b.className = "btn blue"; b.style.marginTop = "10px";
     b.textContent = `В тылу: ${rear.length} соед. · ${k(rear.reduce((a, u) => a + u.cv, 0))}`; b.onclick = () => openGroup(""); s.appendChild(b); }
@@ -393,7 +404,7 @@ async function save() {
 // ---------- turn and zoom the globe
 (function () {
   const svg = $("svg"); let drag = null, pts = new Map(), pinch = null;
-  const zoom = f => { if (!G) return; G.R = Math.max(Math.min(innerWidth, innerHeight) * 0.28, Math.min(G.R * f, 60000)); redraw(); };
+  const zoom = f => { if (!G) return; G.auto = false; G.R = Math.max(Math.min(innerWidth, innerHeight) * 0.28, Math.min(G.R * f, 60000)); redraw(); };
   svg.addEventListener("wheel", e => { e.preventDefault(); zoom(Math.exp(-Math.max(-300, Math.min(300, e.deltaY)) * 0.002)); }, { passive: false });
   svg.addEventListener("pointerdown", e => { pts.set(e.pointerId, e); drag = { x: e.clientX, y: e.clientY, moved: false }; });
   svg.addEventListener("pointermove", e => {
@@ -402,7 +413,7 @@ async function save() {
       if (pinch) zoom(d / pinch); pinch = d; if (drag) drag.moved = true; return; }
     if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
-      drag.moved = true; drag.x = e.clientX; drag.y = e.clientY;
+      drag.moved = true; drag.x = e.clientX; drag.y = e.clientY; G.auto = false;
       G.lon -= dx / G.R / RAD;
       G.lat = Math.max(-85, Math.min(85, G.lat + dy / G.R / RAD)); redraw(); }
   });
@@ -425,7 +436,7 @@ $("battles").onclick = () => {
     + (S.fallen || []).map(x => `<div class="bt"><span>🏳 ${(S.regions[x[0]] || {}).city ? S.regions[x[0]].city[0] : x[0]}</span><span class="muted">город пал</span></div>`).join("")
     + (S.cities || []).map(x => `<div class="bt"><span>🏙 ${(S.regions[x[0]] || {}).city ? S.regions[x[0]].city[0] : x[0]}</span><span class="muted">удар по городу · мораль −${x[2]}</span></div>`).join("");
 };
-addEventListener("resize", () => S && draw());
+addEventListener("resize", () => { if (G && G.auto) G = null; if (S) draw(); });  // re-aim until the player moves the map
 async function activity() {                 // sign in through the Discord SDK; the bot checks the code and returns war tokens
   const step = t => { $("sheet").innerHTML = `<h3>${t}</h3><div class="muted">Штаб в Discord</div>`; };
   let where = "подключение к Discord";
