@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>NORAD · DESTINY</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=PT+Mono&display=swap" rel="stylesheet">
+<style>
+  :root { --g: #49ff9a; --gd: #1d6b43; --gx: #0b2a1a; --r: #ff4040; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--g); font: 13px/1.35 "PT Mono", "Courier New", monospace; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  .crt { position: fixed; inset: 0; pointer-events: none; z-index: 5;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px),
+                radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.75)); }
+  .glow { text-shadow: 0 0 6px rgba(73,255,154,.7); }
+  #top { position: fixed; left: 0; right: 0; top: 0; z-index: 6; display: flex; gap: 14px; align-items: center; padding: 8px 12px;
+    border-bottom: 1px solid var(--gd); background: rgba(0,10,4,.75); letter-spacing: .08em; flex-wrap: wrap; }
+  #top b { font-weight: normal; }
+  #defcon { border: 1px solid var(--g); padding: 2px 8px; }
+  #defcon.one { color: #000; background: var(--r); border-color: var(--r); animation: blink 1s steps(2) infinite; text-shadow: none; }
+  @keyframes blink { 50% { opacity: .55; } }
+  .sp { flex: 1; }
+  #side { position: fixed; right: 10px; top: 52px; width: min(300px, calc(100% - 20px)); z-index: 6; border: 1px solid var(--gd);
+    background: rgba(0,12,5,.82); padding: 10px; }
+  #side h3 { margin: 0 0 6px; font-weight: normal; font-size: 12px; letter-spacing: .2em; color: #8fffc0; }
+  .yields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 6px 0; }
+  button { font: inherit; color: var(--g); background: #021208; border: 1px solid var(--gd); padding: 6px 4px; cursor: pointer; letter-spacing: .05em; }
+  button.on { background: var(--g); color: #000; }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  .rings div { display: flex; justify-content: space-between; }
+  .rings i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid; margin-right: 6px; vertical-align: -1px; }
+  #pred { margin: 8px 0; padding: 6px; border: 1px dashed var(--gd); }
+  #pred b { color: #fff; font-size: 16px; }
+  #code { width: 100%; font: 22px "PT Mono", monospace; letter-spacing: .6em; text-align: center; color: var(--g); background: #000;
+    border: 1px solid var(--gd); padding: 6px; outline: none; }
+  #fire { width: 100%; margin-top: 8px; padding: 12px; font-size: 16px; letter-spacing: .4em; color: #fff; background: #3a0000; border-color: var(--r); }
+  #fire:not(:disabled):hover { background: #6a0000; }
+  #log { position: fixed; left: 10px; bottom: 10px; width: min(460px, calc(100% - 20px)); max-height: 30vh; overflow: hidden; z-index: 6;
+    background: rgba(0,10,4,.7); border: 1px solid var(--gd); padding: 6px 8px; white-space: pre-wrap; }
+  #log .r { color: var(--r); text-shadow: 0 0 6px rgba(255,64,64,.7); }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 7; }
+  .muted { color: var(--gd); }
+  #zoomt { width: 100%; margin-top: 4px; }
+  @media (max-width: 640px) { #side { top: auto; bottom: 10px; } #log { bottom: auto; top: 52px; max-height: 18vh; } }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div class="crt"></div>
+<div id="top" class="glow">
+  <b>NORAD · DESTINY</b><b id="who">—</b><span class="sp"></span>
+  <b>БОЕГОЛОВОК <span id="heads">—</span></b><b id="defcon">DEFCON —</b><b id="clock">--:--:-- UTC</b>
+</div>
+<div id="side" class="glow">
+  <h3>ЦЕЛЬ</h3>
+  <div id="tname">выберите цель на карте</div>
+  <h3 style="margin-top:10px">ЗАРЯД</h3>
+  <div class="yields" id="yields"></div>
+  <div class="rings" id="rings"></div>
+  <div id="pred">ПРОГНОЗ ПОТЕРЬ: <b id="dead">—</b></div>
+  <button id="zoomt" disabled>ПРИБЛИЗИТЬ ЦЕЛЬ</button>
+  <h3 style="margin-top:10px">КОД ПУСКА</h3>
+  <input id="code" inputmode="numeric" maxlength="4" placeholder="····" autocomplete="off">
+  <button id="fire" disabled>ПУСК</button>
+</div>
+<div id="log" class="glow"></div>
+<div id="flash"></div>
+
+<script>
+"use strict";
+const Q = new URLSearchParams(location.search), TOKEN = Q.get("t") || "", HOOK = decodeURIComponent(location.hash.slice(1));
+const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
+const cv = $("map"), cx = cv.getContext("2d");
+let S = null, WORLD = null, sel = null, yieldK = "str", view = { lon: 30, lat: 45, s: 4 }, flights = [], booms = [], busy = false;
+const RING = [  // name, colour, radius km from yield in kt
+  ["огненный шар", "#ffffff", y => .075 * y ** .4], ["тяжёлые разрушения", "#ff4040", y => .28 * y ** (1 / 3)],
+  ["разрушение зданий", "#ff9b3d", y => .69 * y ** (1 / 3)], ["ожоги 3-й степени", "#ffd84a", y => .82 * y ** .41],
+  ["выбитые окна", "#49ff9a", y => 1.9 * y ** (1 / 3)]];
+
+// ---- sound
+let AC = null;
+function tone(f, ms, type = "square", vol = .035) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + ms / 1000); o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + ms / 1000); } catch (e) {} }
+function rumble(sec, vol) { try { AC = AC || new AudioContext(); const n = AC.sampleRate * sec, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2.5;
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = "lowpass"; f.frequency.value = 260; g.gain.value = vol;
+  s.buffer = b; s.connect(f); f.connect(g); g.connect(AC.destination); s.start(); } catch (e) {} }
+
+// ---- console
+async function say(text, red = false) {
+  const line = document.createElement("div"); if (red) line.className = "r"; $("log").appendChild(line);
+  while ($("log").children.length > 9) $("log").firstChild.remove();
+  for (const ch of "> " + text) { line.textContent += ch; if (ch !== " ") tone(2600, 8, "square", .012); await sleep(14); }
+}
+
+// ---- bridge
+async function ask(kind, payload) {
+  const body = { content: (kind + " " + TOKEN + (payload ? " " + JSON.stringify(payload) : "")).slice(0, 1990), username: "NORAD" };
+  const r = await fetch(HOOK + "?wait=true", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (r.status === 429) { await sleep(2000); return ask(kind, payload); }
+  if (!r.ok) throw new Error("нет связи (" + r.status + ")");
+  const msg = await r.json();
+  for (let i = 0; i < 40; i++) {
+    await sleep(i < 5 ? 700 : 1200);
+    const g = await fetch(HOOK + "/messages/" + msg.id); if (!g.ok) continue;
+    const m = await g.json();
+    if (m.content.startsWith("HQERR")) throw new Error(m.content.slice(6));
+    if (m.content.startsWith("HQOK") && m.attachments && m.attachments.length) return await (await fetch(m.attachments[0].url)).json();
+  }
+  throw new Error("бот не ответил");
+}
+
+// ---- projection: local equirectangular around the view centre (true shapes near it)
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+function resize() { cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; }
+const P = (lon, lat) => { const k = Math.cos(view.lat * Math.PI / 180);
+  return [cv.width / 2 + (lon - view.lon) * view.s * k * DPR, cv.height / 2 - (lat - view.lat) * view.s * DPR]; };
+const kmDeg = (lat, km) => [km / (111.32 * Math.cos(lat * Math.PI / 180)), km / 110.57];
+function arcPts(a, b, n = 80) {  // a ballistic arc: straight in the plane, lifted sideways like a trajectory on a flat screen
+  const out = []; const [x0, y0] = [a.x, a.y], [x1, y1] = [b.x, b.y], d = Math.hypot(x1 - x0, y1 - y0), lift = Math.min(25, d * .25);
+  for (let i = 0; i <= n; i++) { const t = i / n, h = Math.sin(Math.PI * t) * lift;
+    out.push({ x: x0 + (x1 - x0) * t - (y1 - y0) / (d || 1) * h * .5, y: y0 + (y1 - y0) * t + h * .6 }); }
+  return out;
+}
+
+function draw(t) {
+  const W = cv.width, H = cv.height; cx.clearRect(0, 0, W, H);
+  cx.lineJoin = "round"; cx.shadowColor = "rgba(73,255,154,.6)";
+  // graticule
+  cx.strokeStyle = "rgba(73,255,154,.12)"; cx.lineWidth = 1; cx.setLineDash([2, 6]);
+  for (let lo = -180; lo <= 180; lo += 15) { cx.beginPath(); for (let la = -80; la <= 80; la += 10) { const [x, y] = P(lo, la); la === -80 ? cx.moveTo(x, y) : cx.lineTo(x, y); } cx.stroke(); }
+  for (let la = -75; la <= 75; la += 15) { cx.beginPath(); const [a, b] = P(-180, la), [c, d] = P(180, la); cx.moveTo(a, b); cx.lineTo(c, d); cx.stroke(); }
+  cx.setLineDash([]);
+  // coastlines and borders
+  if (WORLD) { cx.strokeStyle = "rgba(73,255,154,.75)"; cx.lineWidth = 1.1 * DPR; cx.shadowBlur = 6 * DPR;
+    cx.beginPath();
+    for (const polys of Object.values(WORLD)) for (const ring of polys) { ring.forEach(([lo, la], i) => { const [x, y] = P(lo, la); i ? cx.lineTo(x, y) : cx.moveTo(x, y); }); cx.closePath(); }
+    cx.stroke(); cx.shadowBlur = 0; }
+  if (!S) return;
+  // fallout
+  for (const f of S.fallout) { const [x, y] = P(f.x, f.y), [, r] = kmDeg(f.y, 60); const rr = r * view.s * DPR;
+    cx.strokeStyle = "rgba(255,64,64,.7)"; cx.setLineDash([3, 4]); cx.beginPath(); cx.arc(x, y, Math.max(4 * DPR, rr), 0, 7); cx.stroke(); cx.setLineDash([]); }
+  // history of launches
+  for (const l of S.log) { const pts = arcPts(l.from, l.to); cx.strokeStyle = l.hit ? "rgba(255,64,64,.45)" : "rgba(73,255,154,.3)"; cx.setLineDash([5, 5]);
+    cx.beginPath(); pts.forEach((p, i) => { const [x, y] = P(p.x, p.y); i ? cx.lineTo(x, y) : cx.moveTo(x, y); }); cx.stroke(); cx.setLineDash([]);
+    const [x, y] = P(l.to.x, l.to.y); cx.strokeStyle = l.hit ? "#ff4040" : "#49ff9a"; cx.beginPath(); cx.moveTo(x - 5 * DPR, y - 5 * DPR); cx.lineTo(x + 5 * DPR, y + 5 * DPR);
+    cx.moveTo(x + 5 * DPR, y - 5 * DPR); cx.lineTo(x - 5 * DPR, y + 5 * DPR); cx.stroke(); }
+  // home silo
+  { const [x, y] = P(S.home.x, S.home.y); cx.fillStyle = "#49ff9a"; cx.shadowBlur = 10 * DPR; cx.beginPath(); cx.moveTo(x, y - 9 * DPR); cx.lineTo(x - 7 * DPR, y + 5 * DPR);
+    cx.lineTo(x + 7 * DPR, y + 5 * DPR); cx.closePath(); cx.fill(); cx.shadowBlur = 0; label("ПУСКОВАЯ", x + 10 * DPR, y + 4 * DPR); }
+  // targets
+  const blink = Math.floor(t / 500) % 2;
+  for (const g of S.targets) { const [x, y] = P(g.x, g.y), s = (g === sel ? 6 : 3.5) * DPR;
+    cx.strokeStyle = g === sel ? "#fff" : "#49ff9a"; cx.lineWidth = DPR; if (g === sel || blink) cx.strokeRect(x - s, y - s, s * 2, s * 2);
+    if (view.s > 6 || g === sel) label(g.n.toUpperCase(), x + 8 * DPR, y - 6 * DPR, g === sel ? "#fff" : "rgba(73,255,154,.8)"); }
+  // rings on the chosen target, true to scale
+  if (sel) { const y = S.yields.find(v => v.k === yieldK).kt, [x0, y0] = P(sel.x, sel.y);
+    for (const [, col, f] of [...RING].reverse()) { const r = kmDeg(sel.y, f(y))[1] * view.s * DPR;
+      cx.strokeStyle = col; cx.fillStyle = col + "22"; cx.lineWidth = 1.5 * DPR; cx.beginPath(); cx.arc(x0, y0, Math.max(1.5 * DPR, r), 0, 7); cx.fill(); cx.stroke(); }
+    cx.strokeStyle = "#fff"; cx.beginPath(); cx.moveTo(x0 - 16 * DPR, y0); cx.lineTo(x0 + 16 * DPR, y0); cx.moveTo(x0, y0 - 16 * DPR); cx.lineTo(x0, y0 + 16 * DPR); cx.stroke(); }
+  // live flights and explosions
+  for (const f of flights) { const n = Math.floor(f.p * (f.pts.length - 1)); cx.strokeStyle = f.col; cx.lineWidth = 2 * DPR; cx.shadowColor = f.col; cx.shadowBlur = 12 * DPR;
+    cx.beginPath(); f.pts.slice(0, n + 1).forEach((p, i) => { const [x, y] = P(p.x, p.y); i ? cx.lineTo(x, y) : cx.moveTo(x, y); }); cx.stroke();
+    const [hx, hy] = P(f.pts[n].x, f.pts[n].y); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(hx, hy, 3 * DPR, 0, 7); cx.fill(); cx.shadowBlur = 0; }
+  for (const b of booms) { const [x, y] = P(b.x, b.y), age = (t - b.t) / 1000;
+    if (b.hit && age < 6) { cx.fillStyle = `rgba(255,${Math.round(240 - age * 40)},${Math.round(200 - age * 40)},${Math.max(0, 1 - age / 6)})`;
+      cx.beginPath(); cx.arc(x, y, (10 + age * 4) * DPR, 0, 7); cx.fill(); }
+    for (let k = 0; k < 3; k++) { const r = (age * 60 + k * 18) * DPR, a = Math.max(0, 1 - age / 3 - k * .2);
+      cx.strokeStyle = `rgba(${b.hit ? "255,90,60" : "73,255,154"},${a})`; cx.lineWidth = 2 * DPR; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.stroke(); } }
+}
+function label(text, x, y, col = "rgba(73,255,154,.85)") { cx.font = `${11 * DPR}px "PT Mono", monospace`; cx.fillStyle = col; cx.fillText(text, x, y); }
+function loop(t) { draw(t); requestAnimationFrame(loop); }
+
+// ---- pan and zoom (mouse, wheel, one and two fingers)
+const ptrs = new Map(); let pinch = 0;
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); });
+cv.addEventListener("pointermove", e => { const p = ptrs.get(e.pointerId); if (!p) return;
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y); p.x = e.clientX; p.y = e.clientY;
+    const d1 = Math.hypot(a.x - b.x, a.y - b.y); if (d0) zoomBy(d1 / d0); return; }
+  const k = Math.cos(view.lat * Math.PI / 180); view.lon -= (e.clientX - p.x) / (view.s * k); view.lat = Math.max(-75, Math.min(80, view.lat + (e.clientY - p.y) / view.s));
+  p.x = e.clientX; p.y = e.clientY; });
+cv.addEventListener("pointerup", e => { const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
+  if (p && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 6) tap(e.clientX * DPR, e.clientY * DPR); });
+cv.addEventListener("wheel", e => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
+const zoomBy = f => { view.s = Math.max(1.5, Math.min(400, view.s * f)); };
+function tap(x, y) { if (!S || busy) return; let best = null, bd = 22 * DPR;
+  for (const g of S.targets) { const [gx, gy] = P(g.x, g.y), d = Math.hypot(gx - x, gy - y); if (d < bd) { bd = d; best = g; } }
+  if (best) choose(best); }
+function fit(a, b) {  // the view that holds both points with a margin
+  const k = Math.cos((a.y + b.y) / 2 * Math.PI / 180), w = Math.abs(a.x - b.x) * k + 2, h = Math.abs(a.y - b.y) + 2;
+  return [{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + h * .08 }, Math.max(1.5, Math.min(innerWidth / w, innerHeight / h) * .55)];
+}
+async function fly(to, s, ms) { const a = { ...view }, t0 = performance.now();
+  while (true) { const p = Math.min(1, (performance.now() - t0) / ms), e = p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+    view.lon = a.lon + (to.x - a.lon) * e; view.lat = a.lat + (to.y - a.lat) * e; view.s = a.s * (s / a.s) ** e; if (p >= 1) break; await sleep(16); } }
+
+// ---- choosing, prediction, launch
+function choose(g) { sel = g; tone(1400, 40); $("tname").innerHTML = `<b style="color:#fff">${g.n.toUpperCase()}</b><br><span class="muted">${g.o} · население ~${(g.pop || 0).toLocaleString("ru")}</span>`;
+  $("zoomt").disabled = false; update(); say("ЦЕЛЬ ЗАХВАЧЕНА: " + g.n.toUpperCase()); }
+function update() {
+  $("yields").innerHTML = ""; for (const y of S.yields) { const b = document.createElement("button"); b.className = y.k === yieldK ? "on" : "";
+    b.innerHTML = `${y.n.slice(0, 5).toUpperCase()}<br>${y.kt >= 1000 ? y.kt / 1000 + " МТ" : y.kt + " КТ"}` + (y.cost > 1 ? `<br><span style="font-size:10px">×${y.cost} бг</span>` : "");
+    b.onclick = () => { yieldK = y.k; tone(900, 30); update(); }; $("yields").appendChild(b); }
+  const y = S.yields.find(v => v.k === yieldK);
+  $("rings").innerHTML = RING.map(([n, c, f]) => `<div><span><i style="border-color:${c};background:${c}33"></i>${n}</span><span>${f(y.kt).toFixed(1)} км</span></div>`).join("");
+  $("dead").textContent = sel ? (sel.pop ? "~" + Math.round(sel.pop * y.kill).toLocaleString("ru") : "немного, город мал") : "—";
+  const ready = sel && S.defcon === 1 && S.warheads >= y.cost && $("code").value.length === 4 && !busy;
+  $("fire").disabled = !ready;
+  $("fire").textContent = S.defcon > 1 ? "НУЖЕН DEFCON 1" : S.warheads < y.cost ? "МАЛО БОЕГОЛОВОК" : "ПУСК";
+}
+$("code").oninput = () => { $("code").value = $("code").value.replace(/\D/g, "").slice(0, 4); tone(1800, 20); update(); };
+$("zoomt").onclick = () => { if (!sel) return;  // the widest ring fills about two thirds of the screen
+  const deg = kmDeg(sel.y, RING[4][2](S.yields.find(v => v.k === yieldK).kt))[1];
+  fly(sel, Math.min(2000, Math.min(innerWidth, innerHeight) * .33 / deg), 1200); };
+
+async function fire() {
+  busy = true; update(); const target = sel, y = S.yields.find(v => v.k === yieldK);
+  await say("ПУСК САНКЦИОНИРОВАН · ЗАРЯД " + (y.kt >= 1000 ? y.kt / 1000 + " МТ" : y.kt + " КТ"), true);
+  const req = ask("HQFIRE", { region: target.r, code: $("code").value, kind: yieldK });
+  fly(...fit(S.home, target), 1200);
+  const f = { pts: arcPts(S.home, target), p: 0, col: "#ffffff" }; flights.push(f);
+  let res = null, err = null; req.then(r => res = r).catch(e => err = e);
+  for (let s = 8; s > 0; s--) { $("dead").textContent = "ПОДЛЁТ 00:0" + s; tone(s % 2 ? 880 : 640, 160, "sawtooth", .05); if (s === 6) say("ВЗЛЁТ ПОДТВЕРЖДЁН. ИЗДЕЛИЕ В ПОЛЁТЕ");
+    for (let k = 0; k < 10; k++) { f.p = Math.min(res && !res.result.hit ? .78 : 1, f.p + .0125); await sleep(50); } }
+  while (!res && !err) await sleep(200);
+  if (err) { flights = []; busy = false; await say("ОТКАЗ: " + err.message.toUpperCase(), true); update(); return; }
+  const out = res.result;
+  if (!out.hit) {  // an interceptor climbs from the target and meets it
+    const meet = f.pts[Math.floor(.78 * (f.pts.length - 1))], i = { pts: arcPts(target, meet, 30), p: 0, col: "#49ff9a" }; flights.push(i);
+    await say("ПРО ПРОТИВНИКА: ПЕРЕХВАТЧИК В ВОЗДУХЕ", true);
+    for (let k = 0; k < 20; k++) { i.p = Math.min(1, i.p + .05); await sleep(40); }
+    booms.push({ x: meet.x, y: meet.y, t: performance.now(), hit: false }); rumble(1, .3); flights = [];
+    await say("ИЗДЕЛИЕ УНИЧТОЖЕНО ПЕРЕХВАТЧИКОМ НАД " + out.label.toUpperCase(), true);
+  } else {
+    f.p = 1; booms.push({ x: target.x, y: target.y, t: performance.now(), hit: true });
+    fly(target, Math.max(view.s, 30), 900);
+    const fl = $("flash"); fl.style.transition = "none"; fl.style.opacity = 1; rumble(3, 1);
+    await sleep(70); fl.style.transition = "opacity 2s ease-out"; fl.style.opacity = 0; flights = [];
+    await say(`ЦЕЛЬ ПОРАЖЕНА: ${out.label.toUpperCase()}`, true);
+    await say(`ПОТЕРИ ПРОТИВНИКА: ~${out.killed.toLocaleString("ru")} · ЗАРАЖЕНИЕ 7 СУТОК`, true);
+  }
+  Object.assign(S, res); delete S.result; $("heads").textContent = S.warheads.toLocaleString("ru");
+  await say("МИРОВЫЕ АГЕНТСТВА УВЕДОМЛЕНЫ");
+  busy = false; update();
+}
+$("fire").onclick = fire;
+
+setInterval(() => { $("clock").textContent = new Date().toISOString().slice(11, 19) + " UTC"; }, 1000);
+addEventListener("resize", resize); resize(); requestAnimationFrame(loop);
+
+(async () => {
+  await say("СВЯЗЬ С КОМАНДНЫМ ЦЕНТРОМ…");
+  if (!TOKEN || !HOOK) { await say("НЕТ ДОСТУПА: ОТКРОЙТЕ ЭКРАН ИЗ ПАНЕЛИ ЯО В DISCORD", true); return; }
+  try {
+    const d = await ask("HQNUKE", { world: 1 }); WORLD = d.world; delete d.world; S = d;
+    $("who").textContent = S.country.toUpperCase(); $("heads").textContent = S.warheads.toLocaleString("ru");
+    $("defcon").textContent = "DEFCON " + S.defcon; $("defcon").className = S.defcon === 1 ? "one" : "";
+    view = { lon: S.home.x, lat: S.home.y, s: 4 }; update();
+    await say(`СИСТЕМА АКТИВНА · ЦЕЛЕЙ: ${S.targets.length} · ПУСКОВ В МИРЕ: ${S.log.length}`);
+    if (S.defcon > 1) await say("ПУСК ЗАБЛОКИРОВАН: ТРЕБУЕТСЯ DEFCON 1", true);
+    if (S.targets.length) fly(...fit(S.home, S.targets[0]), 1500);
+  } catch (e) { await say("НЕТ СВЯЗИ: " + e.message.toUpperCase(), true); }
+})();
+</script>
+</body>
+</html>
