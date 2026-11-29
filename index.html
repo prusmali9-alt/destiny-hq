@@ -25,7 +25,7 @@
   #map { position:absolute; inset:0; touch-action:none; }
   svg { width:100%; height:100%; display:block; }
   .rg { stroke-width:1.6; stroke-linejoin:round; cursor:pointer; }
-  .rgl { fill:none; stroke-opacity:.35; stroke-width:.7; stroke-linejoin:round; pointer-events:none; }
+  .rgl { fill:none; stroke:#808080; stroke-opacity:.8; stroke-width:.8; stroke-linejoin:round; pointer-events:none; }
   .wd { fill:url(#gLand); stroke:#8a8a8a; stroke-opacity:.7; stroke-width:.7; stroke-linejoin:round; pointer-events:none; }
   .bd0 { fill:none; stroke:#fff; stroke-width:3; stroke-linejoin:round; pointer-events:none; }
   .bd { fill:none; stroke:#000; stroke-width:3; stroke-dasharray:7 5; stroke-linejoin:round; pointer-events:none; }
@@ -208,6 +208,7 @@ function draw() {
   if (WORLD) for (const [code, rings] of Object.entries(WORLD)) for (const ring of rings) {
     const d = ringPath(ring); if (d) el("path", { d, class: "wd" }, globe); }
   const targets = validTargets(), sides = new Set();
+  for (const ln of S.mesh || []) { const d = linePath(ln); if (d) el("path", { d, class: "rgl" }, lines); }
   for (const [id, r] of Object.entries(S.regions)) {
     for (const ring of r.shape) {
       const d = ringPath(ring); if (!d) continue;
@@ -215,7 +216,7 @@ function draw() {
       // the fill is also stroked in its own colour: shapes were simplified one by one, this seals the seams between them
       const p = el("path", { d, class: "rg", fill: f, stroke: f, opacity: op }, land);
       p.onclick = () => clickRegion(id);
-      el("path", { d, class: "rgl" + (targets.has(id) ? " target" : ""), stroke: r.s && r.s !== S.me.side ? "#fff" : "#000", opacity: op }, lines);
+      if (targets.has(id)) el("path", { d, class: "rgl target" }, lines);
     }
     const c = at(r); if (!c || r.rim) continue;
     sides.add(id.split("-")[0]);
@@ -226,7 +227,7 @@ function draw() {
     if (r.city && (close || r.city[1] >= 3)) { const big = r.city[1];
       if (!r.cap) el("circle", { cx: x, cy: y + 2, r: 2 + Math.min(4, big), class: "city" }, names);
       el("text", { x, y: y + 16 + Math.min(4, big), class: "cn" }, names).textContent = r.city[0]; }
-    if (r.wx && close) el("text", { x: x + 14, y: y - 10, "font-size": 12 }, names).textContent = r.wx;
+    if (r.wx && close) el("text", { x, y: y - 28, "font-size": 12, "text-anchor": "middle" }, names).textContent = r.wx;
     if (r.as) el("text", { x, y: y + 30, class: "cn", "font-weight": 800 }, names).textContent = "штурм " + r.as[1] + "%";
   }
   for (const ring of Object.values(S.borders || {}).flat()) {   // each side's outline: where they meet is the front line
