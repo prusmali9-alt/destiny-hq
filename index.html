@@ -5,33 +5,44 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Штаб</title>
 <style>
-  :root { --bg:#0e1420; --panel:#172131; --panel2:#1e2a3d; --line:#2c3a52; --text:#e8eefc; --dim:#8d9bb5;
-          --me:#3b6fe0; --me2:#26458f; --foe:#d9443f; --foe2:#8f2a27; --ally:#1f9e9a; --gold:#ffd54a; }
+  :root { --bg:#000; --panel:linear-gradient(180deg,#1c1c1c,#0c0c0c); --panel2:#262626; --line:#333; --text:#f2f2f2; --dim:#9a9a9a;
+          --me:#f2f2f2; --me2:#bdbdbd; --foe:#3a3a3a; --foe2:#5a5a5a; --ally:#8c8c8c; --gold:#fff; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.35 -apple-system,Segoe UI,Roboto,sans-serif; overflow:hidden; }
+  html,body { margin:0; height:100%; background:radial-gradient(circle at 50% 40%,#1a1a1a,#000 70%); color:var(--text); font:14px/1.35 -apple-system,Segoe UI,Roboto,sans-serif; overflow:hidden; }
   header { position:absolute; top:10px; left:10px; right:10px; z-index:5; background:var(--panel); border:1px solid var(--line);
            border-radius:16px; padding:10px 14px; display:flex; gap:12px; align-items:center; }
   header .t { flex:1; min-width:0; }
   header .t b { font-size:17px; }
   header .t span { color:var(--dim); font-weight:600; }
-  .bar { height:6px; border-radius:3px; background:var(--foe); overflow:hidden; margin-top:6px; }
-  .bar i { display:block; height:100%; background:var(--me); }
+  .bar { height:6px; border-radius:3px; background:linear-gradient(90deg,#2a2a2a,#555); overflow:hidden; margin-top:6px; }
+  .bar i { display:block; height:100%; background:linear-gradient(90deg,#fff,#9a9a9a); }
   .score { font-size:12px; color:var(--dim); display:flex; justify-content:space-between; margin-top:4px; }
   .ib { width:40px; height:40px; border-radius:12px; border:1px solid var(--line); background:var(--panel2); color:var(--text);
         font-size:18px; display:grid; place-items:center; cursor:pointer; }
   nav { position:absolute; top:96px; left:10px; z-index:5; display:flex; gap:6px; }
   nav button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:8px 14px; font-weight:700; cursor:pointer; }
-  nav button.on { background:var(--me); border-color:#6d95ff; }
+  nav button.on { background:linear-gradient(180deg,#fff,#bdbdbd); color:#000; border-color:#fff; }
   #map { position:absolute; inset:0; touch-action:none; }
   svg { width:100%; height:100%; display:block; }
-  .rg { stroke:#0b0f17; stroke-width:.6; vector-effect:non-scaling-stroke; cursor:pointer; }
+  .rg { stroke-opacity:.6; stroke-width:.8; stroke-linejoin:round; cursor:pointer; }
+  .wd { fill:url(#gLand); stroke:#8a8a8a; stroke-opacity:.7; stroke-width:.7; stroke-linejoin:round; pointer-events:none; }
+  .bd0 { fill:none; stroke:#000; stroke-opacity:.6; stroke-width:4; stroke-linejoin:round; pointer-events:none; }
+  .bd { fill:none; stroke:#fff; stroke-width:1.6; stroke-linejoin:round; pointer-events:none; }
+  .grat { fill:none; stroke:#fff; stroke-opacity:.07; stroke-width:.6; pointer-events:none; }
+  .rn { fill:#fff; font-size:10px; font-weight:700; text-anchor:middle; paint-order:stroke; stroke:#000; stroke-width:3px; opacity:.8; pointer-events:none; }
+  .cn { fill:#fff; font-size:9px; text-anchor:middle; paint-order:stroke; stroke:#000; stroke-width:2.5px; pointer-events:none; }
+  .city { fill:#fff; stroke:#000; stroke-width:.8; pointer-events:none; }
+  .star { fill:#fff; font-size:15px; paint-order:stroke; stroke:#000; stroke-width:3px; pointer-events:none; }
   .rg.target { stroke:#fff; stroke-width:2.4; filter:drop-shadow(0 0 4px #fff); }
   .chip { cursor:pointer; }
-  .chip rect { rx:6; stroke:#fff; stroke-width:1; vector-effect:non-scaling-stroke; }
-  .chip text { fill:#fff; font-weight:800; font-size:11px; pointer-events:none; }
+  .chip rect { rx:6; stroke-width:1; }
+  .chip text { font-weight:800; font-size:11px; pointer-events:none; }
+  .chip.me rect { fill:url(#gChip); stroke:#000; } .chip.me text { fill:#000; }
+  .chip.foe rect { fill:#111; stroke:#fff; } .chip.foe text { fill:#fff; }
+  .chip.ally rect { fill:#6a6a6a; stroke:#fff; } .chip.ally text { fill:#fff; }
   .arrow { stroke:#fff; stroke-width:1.6; stroke-dasharray:5 4; fill:none; vector-effect:non-scaling-stroke; marker-end:url(#ah); }
-  .arrow.air { stroke:#9fc3ff; }
-  .arrow.new { stroke:var(--gold); }
+  .arrow.air { stroke:#bdbdbd; stroke-dasharray:2 4; }
+  .arrow.new { stroke:#fff; stroke-width:2.6; filter:drop-shadow(0 0 3px #fff); }
   #sheet { position:absolute; left:10px; right:10px; bottom:10px; z-index:6; background:var(--panel); border:1px solid var(--line);
            border-radius:18px; padding:12px 14px; max-height:46vh; overflow:auto; }
   #sheet h3 { margin:0 0 8px; font-size:16px; }
@@ -40,35 +51,46 @@
   .u .nm { flex:1; } .u .cv { color:var(--dim); font-size:12px; }
   .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
   .btn { border:0; border-radius:12px; padding:10px 14px; font-weight:800; color:#fff; background:var(--panel2); cursor:pointer; }
-  .btn.blue { background:var(--me); } .btn.green { background:#2fa35a; } .btn.red { background:var(--foe); }
+  .btn.blue, .btn.green { background:linear-gradient(180deg,#fff,#bdbdbd); color:#000; } .btn.red { background:#111; border:1px solid #fff; }
   .btn:disabled { opacity:.45; }
   .muted { color:var(--dim); font-size:13px; }
-  #toast { position:absolute; left:50%; top:110px; transform:translateX(-50%); z-index:9; background:#000c; padding:10px 14px; border-radius:12px;
+  #toast { position:absolute; left:50%; top:110px; transform:translateX(-50%); z-index:9; background:#000d; border:1px solid #444; padding:10px 14px; border-radius:12px;
            display:none; max-width:90vw; white-space:pre-line; }
   #save { position:absolute; right:10px; top:96px; z-index:5; }
   .legend { display:flex; gap:12px; font-size:12px; color:var(--dim); margin-top:6px; }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
   .fc { font-weight:900; font-size:12px; paint-order:stroke; stroke:#000; stroke-width:3px; pointer-events:none; }
-  .lnk { background:none; border:0; color:#9fc3ff; font-weight:700; cursor:pointer; padding:0; }
+  .lnk { background:none; border:0; color:#fff; text-decoration:underline; font-weight:700; cursor:pointer; padding:0; }
   .bt { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--line); }
   #err { position:absolute; inset:0; display:none; place-items:center; text-align:center; padding:30px; font-size:16px; }
 </style>
 </head>
 <body>
 <div id="map"><svg id="svg"><defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-  <path d="M0,0 L10,5 L0,10 z" fill="#fff"/></marker></defs><g id="vp"><g id="land"></g><g id="arrows"></g><g id="chips"></g></g></svg></div>
+  <path d="M0,0 L10,5 L0,10 z" fill="#fff"/></marker>
+  <radialGradient id="gSea" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#2b2b2b"/><stop offset=".7" stop-color="#121212"/><stop offset="1" stop-color="#050505"/></radialGradient>
+  <radialGradient id="gShade" cx="38%" cy="32%" r="80%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+  <linearGradient id="gLand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3a"/><stop offset="1" stop-color="#262626"/></linearGradient>
+  <linearGradient id="gN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4a4a"/><stop offset="1" stop-color="#2e2e2e"/></linearGradient>
+  <linearGradient id="gMe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#b8b8b8"/></linearGradient>
+  <linearGradient id="gMe2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfcfcf"/><stop offset="1" stop-color="#8f8f8f"/></linearGradient>
+  <linearGradient id="gChip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c4c4c4"/></linearGradient>
+  <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#151515"/><rect width="2" height="6" fill="#4a4a4a"/></pattern>
+  <pattern id="hatch2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#2a2a2a"/><rect width="2" height="6" fill="#6a6a6a"/></pattern>
+  </defs><g id="vp"><g id="globe"></g><g id="land"></g><g id="names"></g><g id="arrows"></g><g id="chips"></g></g></svg></div>
 <header>
   <div class="t"><b id="title">Штаб</b>
     <div class="bar"><i id="barI" style="width:50%"></i></div>
     <div class="score"><span id="score">Перевес —</span><span id="timer"></span></div></div>
   <button class="ib" id="battles" title="Бои прошлого хода">⚔</button>
+  <button class="ib" id="home" title="К фронту">◎</button>
   <button class="ib" id="reload" title="Обновить">⟳</button>
 </header>
 <nav><button data-tab="land" class="on">Сухопутный фронт</button><button data-tab="air">Небо</button><button data-tab="sea">Море</button><button data-tab="relief">Рельеф</button></nav>
 <button class="btn green" id="save" style="display:none">Сохранить приказы</button>
 <div id="sheet"><h3>Как отдать приказ</h3><div class="muted">1. Тап по своей фишке — откроется список соединений.<br>
 2. Выберите приказ — подсветятся цели.<br>3. Тап по области — идти, атаковать, поддержать или ударить.<br>4. «Сохранить приказы».</div>
-<div class="legend"><span><i style="background:var(--me)"></i>наши</span><span><i style="background:var(--ally)"></i>союзники</span><span><i style="background:var(--foe)"></i>противник</span></div></div>
+<div class="legend"><span><i style="background:linear-gradient(#fff,#b8b8b8)"></i>наши</span><span><i style="background:var(--ally)"></i>союзники</span><span><i style="background:repeating-linear-gradient(45deg,#151515 0 3px,#4a4a4a 3px 5px)"></i>противник</span><span>крути глобус пальцем</span></div></div>
 <div id="toast"></div>
 <div id="err"></div>
 <script>
@@ -81,7 +103,7 @@ let TOKEN = Q.get("t") || "", HOOK = ACT ? AUTH_HOOK : decodeURIComponent(locati
 const viaProxy = u => ACT ? u.replace("https://cdn.discordapp.com", "/.proxy/cdn").replace("https://media.discordapp.net", "/.proxy/cdn") : u;
 const $ = id => document.getElementById(id);
 let S = null, tab = "land", sel = null, pending = {}, mode = null;
-const TERR = { plain:"#6f8f4e", desert:"#b89a5a", forest:"#3f6b3a", hills:"#7f7a4a", tundra:"#8aa0a6", jungle:"#2f5e3a", mountain:"#7d6e62", urban:"#8a8f99" };
+const TERR = { plain:"#5a5a5a", desert:"#9a9a9a", forest:"#2e2e2e", hills:"#787878", tundra:"#b5b5b5", jungle:"#222", mountain:"#d8d8d8", urban:"#444" };
 
 function toast(t, ms = 2600) { const e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = "none", ms); }
 function fatal(t) { $("err").style.display = "grid"; $("err").textContent = t; }
@@ -114,57 +136,99 @@ async function ask(kind, payload) {           // post through the webhook, wait 
 }
 
 async function load() {
-  try { $("reload").disabled = true; const r = await ask("HQREQ"); S = r.state; draw(); }
+  try { $("reload").disabled = true; const r = await ask("HQREQ", WORLD ? null : { world: 1 }); S = r.state;
+    if (S.world) WORLD = S.world; draw(); }
   catch (e) { if (!S) fatal("Штаб недоступен: " + e.message); else toast(e.message); }
   finally { $("reload").disabled = false; }
 }
 
-// ---------- projection and drawing
-let proj, view = { x: 0, y: 0, s: 1 };
+// ---------- the globe: orthographic projection, drag to turn, pinch or wheel to zoom
+const RAD = Math.PI / 180;
+let G = null, WORLD = null, proj;
+function aim() {                              // centre on the front line (or both countries) and zoom to fit it
+  const all = Object.entries(S.regions).filter(([, r]) => !r.rim);
+  const front = all.filter(([, r]) => r.s && r.adj.some(a => S.regions[a] && S.regions[a].s && S.regions[a].s !== r.s)).map(([id]) => id);
+  const busy = new Set([...S.units.map(u => u.loc), ...Object.keys(S.foe)].filter(Boolean));
+  let pts = [...new Set([...front, ...front.flatMap(id => S.regions[id].adj), ...busy])].map(id => S.regions[id]).filter(r => r && !r.rim);
+  if (pts.length < 3) pts = all.map(([, r]) => r);
+  const lon = pts.reduce((a, r) => a + r.x, 0) / pts.length, lat = pts.reduce((a, r) => a + r.y, 0) / pts.length;
+  const far = Math.max(...pts.map(r => km({ x: lon, y: lat }, r))) / 6371;
+  const half = Math.min(innerWidth, innerHeight - 160) / 2;
+  G = { lon, lat, R: Math.max(half * 0.9, half / Math.sin(Math.min(1.3, far * 1.15 + 0.03))) };
+}
 function project() {
-  const all = Object.values(S.regions).filter(r => !r.rim);
-  const front = all.filter(r => r.s && r.adj.some(a => S.regions[a] && S.regions[a].s && S.regions[a].s !== r.s));
-  const near = new Set(front.flatMap(r => r.adj));
-  const busy = new Set([...S.units.map(u => u.loc), ...Object.keys(S.foe)]);
-  let pts = all.filter(r => front.includes(r) || near.has(Object.keys(S.regions).find(k => S.regions[k] === r)));
-  for (const [id, r] of Object.entries(S.regions)) if (busy.has(id) && !r.rim && !pts.includes(r)) pts.push(r);
-  if (pts.length < 3) pts = all;
-  const xs = pts.map(r => r.x), ys = pts.map(r => r.y);
-  const lat0 = (Math.min(...ys) + Math.max(...ys)) / 2, c = Math.cos(lat0 * Math.PI / 180);
-  const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 1;
-  const W = innerWidth, H = innerHeight, sc = Math.min(W / ((x1 - x0) * c), (H - 150) / (y1 - y0));
-  proj = (lon, lat) => [(lon - x0) * c * sc + (W - (x1 - x0) * c * sc) / 2, (y1 - lat) * sc + 120];
+  if (!G) aim();
+  const W = innerWidth, H = innerHeight, cx = W / 2, cy = (H + 110) / 2, R = G.R;
+  const l0 = G.lon * RAD, sp0 = Math.sin(G.lat * RAD), cp0 = Math.cos(G.lat * RAD);
+  // returns [x, y, visible]; a point behind the horizon is pulled onto the rim so outlines close cleanly
+  proj = (lon, lat) => {
+    const l = lon * RAD - l0, p = lat * RAD, cp = Math.cos(p), sp = Math.sin(p), cl = Math.cos(l);
+    let x = cp * Math.sin(l), y = cp0 * sp - sp0 * cp * cl; const vis = sp0 * sp + cp0 * cp * cl > 0;
+    if (!vis) { const n = Math.hypot(x, y) || 1; x /= n; y /= n; }
+    return [cx + x * R, cy - y * R, vis];
+  };
+  G.cx = cx; G.cy = cy;
+}
+const at = (r) => { const p = proj(r.x, r.y); return p[2] ? p : null; };
+function ringPath(ring) {
+  let any = false; const pts = ring.map(q => { const p = proj(q[0], q[1]); any = any || p[2]; return p; });
+  return any ? "M" + pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join("L") + "Z" : null;
+}
+function linePath(pts) {                      // graticule: break the line where it goes behind the globe
+  let d = "", pen = false;
+  for (const q of pts) { const p = proj(q[0], q[1]); if (!p[2]) { pen = false; continue; }
+    d += (pen ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1); pen = true; }
+  return d;
 }
 function el(tag, attrs, parent) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const a in attrs) e.setAttribute(a, attrs[a]); if (parent) parent.appendChild(e); return e; }
 function fill(r) {
   if (tab === "relief") return TERR[r.t] || "#555";
-  if (!r.s) return "#262b34";
-  if (r.s === S.me.side) return r.own ? "var(--me)" : "var(--me2)";
-  return r.own ? "var(--foe)" : "var(--foe2)";
+  if (!r.s) return "url(#gN)";
+  if (r.s === S.me.side) return r.own ? "url(#gMe)" : "url(#gMe2)";
+  return r.own ? "url(#hatch)" : "url(#hatch2)";
 }
+function width(r) {                           // on-screen width of a region, to decide whether its name fits
+  if (r._w === undefined) { const xs = r.shape.flat().map(p => p[0]); r._w = xs.length ? Math.max(...xs) - Math.min(...xs) : 0; }
+  return r._w * Math.cos(r.y * RAD) * G.R * RAD;
+}
+let raf = 0; const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
 function draw() {
   project();
   const w = S.war, mine = w.score;
   $("title").innerHTML = `${S.me.name} <span>против</span> ${(S.me.side === "a" ? w.d : w.a).join(", ")}`;
   $("barI").style.width = Math.max(3, Math.min(97, 50 + mine / 2)) + "%";
   $("score").textContent = `Наш перевес ${mine >= 0 ? "+" : ""}${Math.round(mine)}% · ход ${w.turn}`;
-  const land = $("land"), chips = $("chips"); land.innerHTML = ""; chips.innerHTML = "";
-  const targets = validTargets();
+  const globe = $("globe"), land = $("land"), chips = $("chips"), names = $("names");
+  globe.innerHTML = ""; land.innerHTML = ""; chips.innerHTML = ""; names.innerHTML = "";
+  el("circle", { cx: G.cx, cy: G.cy, r: G.R, fill: "url(#gSea)" }, globe);
+  for (let lo = -180; lo < 180; lo += 30) el("path", { d: linePath(Array.from({ length: 37 }, (_, i) => [lo, -90 + i * 5])), class: "grat" }, globe);
+  for (let la = -60; la <= 60; la += 30) el("path", { d: linePath(Array.from({ length: 73 }, (_, i) => [-180 + i * 5, la])), class: "grat" }, globe);
+  if (WORLD) for (const [code, rings] of Object.entries(WORLD)) for (const ring of rings) {
+    const d = ringPath(ring); if (d) el("path", { d, class: "wd" }, globe); }
+  const targets = validTargets(), sides = new Set();
   for (const [id, r] of Object.entries(S.regions)) {
     for (const ring of r.shape) {
-      const d = "M" + ring.map(p => proj(p[0], p[1]).map(v => v.toFixed(1)).join(",")).join("L") + "Z";
-      const p = el("path", { d, class: "rg" + (targets.has(id) ? " target" : ""), fill: fill(r), opacity: r.rim ? .55 : tab === "sea" && !r.sea ? .3 : 1 }, land);
+      const d = ringPath(ring); if (!d) continue;
+      const p = el("path", { d, class: "rg" + (targets.has(id) ? " target" : ""), fill: fill(r), stroke: r.s && r.s !== S.me.side ? "#fff" : "#000", opacity: r.rim ? .5 : tab === "sea" && !r.sea ? .3 : 1 }, land);
       p.onclick = () => clickRegion(id);
     }
-    if (r.cap && !r.rim) { const [x, y] = proj(r.x, r.y); el("text", { x, y: y + 4, "text-anchor": "middle", fill: "var(--gold)", "font-size": 14 }, land).textContent = "★"; }
-    if (r.city && !r.rim) { const [x, y] = proj(r.x, r.y), big = r.city[1];
-      if (!r.cap) el("circle", { cx: x, cy: y + 2, r: 2 + Math.min(4, big), fill: "#fff", stroke: "#000", "stroke-width": .8, "pointer-events": "none" }, land);
-      el("text", { x, y: y + 16 + Math.min(4, big), "text-anchor": "middle", fill: "#fff", "font-size": 9, opacity: .85, "pointer-events": "none" }, land).textContent = r.city[0]; }
-    if (r.wx && !r.rim) { const [x, y] = proj(r.x, r.y); el("text", { x: x + 14, y: y - 10, "font-size": 12 }, land).textContent = r.wx; }
-    if (r.as && !r.rim) { const [x, y] = proj(r.x, r.y); const t = el("text", { x, y: y + 22, "text-anchor": "middle", fill: "#fff", "font-size": 10, "font-weight": 700 }, land);
-      t.textContent = "штурм " + r.as[1] + "%"; }
+    const c = at(r); if (!c || r.rim) continue;
+    sides.add(id.split("-")[0]);
+    const [x, y] = c;
+    if (width(r) > 110 && !r.cap) el("text", { x, y: y - 12, class: "rn" }, names).textContent = r.n;
+    if (r.cap) el("text", { x, y: y + 4, "text-anchor": "middle", class: "star" }, names).textContent = "★";
+    const close = G.R > 1400;
+    if (r.city && (close || r.city[1] >= 3)) { const big = r.city[1];
+      if (!r.cap) el("circle", { cx: x, cy: y + 2, r: 2 + Math.min(4, big), class: "city" }, names);
+      el("text", { x, y: y + 16 + Math.min(4, big), class: "cn" }, names).textContent = r.city[0]; }
+    if (r.wx && close) el("text", { x: x + 14, y: y - 10, "font-size": 12 }, names).textContent = r.wx;
+    if (r.as) el("text", { x, y: y + 30, class: "cn", "font-weight": 800 }, names).textContent = "штурм " + r.as[1] + "%";
   }
+  for (const code of sides) for (const ring of (S.borders || {})[code] || []) {   // state borders of the countries at war
+    const d = ringPath(ring); if (!d) continue;
+    el("path", { d, class: "bd0" }, names); el("path", { d, class: "bd" }, names); }
+  el("circle", { cx: G.cx, cy: G.cy, r: G.R, fill: "url(#gShade)", "pointer-events": "none" }, names);
   // chips: own groups, allies, enemy
   const groups = {};
   for (const u of S.units) { if (kindOf(u) !== tk()) continue;
@@ -172,34 +236,33 @@ function draw() {
   for (const [loc, us] of Object.entries(groups)) {
     if (!loc) continue;
     const ico = tab === "air" ? "✈ " : tab === "sea" ? "⚓ " : us.some(u => u.k === "tank") ? "▰ " : "";
-    chip(loc, 0, "var(--me)", `${ico}${S.me.name.replace(/^ЧВК \[(\w+)\].*/, "$1").slice(0, 3).toUpperCase()} ${us.length} · ${k(us.reduce((a, u) => a + u.cv, 0))}`, () => openGroup(loc));
+    chip(loc, 0, "me", `${ico}${S.me.name.replace(/^ЧВК \[(\w+)\].*/, "$1").slice(0, 3).toUpperCase()} ${us.length} · ${k(us.reduce((a, u) => a + u.cv, 0))}`, () => openGroup(loc));
   }
-  if (tab === "sea") for (const [loc, f] of Object.entries(S.fs || {})) chip(loc, -1, "var(--foe)", `⚓ ~${k(f.cv)}`, () => clickRegion(loc));
+  if (tab === "sea") for (const [loc, f] of Object.entries(S.fs || {})) chip(loc, -1, "foe", `⚓ ~${k(f.cv)}`, () => clickRegion(loc));
   else if (tab !== "relief") {
-    for (const [loc, a] of Object.entries(S.allies)) chip(loc, 1, "var(--ally)", `${a.who.slice(0, 3).toUpperCase()} ${a.n} · ${k(a.cv)}`, () => clickRegion(loc));
-    for (const [loc, f] of Object.entries(S.foe)) chip(loc, -1, "var(--foe)", `~${k(f.cv)}`, () => clickRegion(loc));
+    for (const [loc, a] of Object.entries(S.allies)) chip(loc, 1, "ally", `${a.who.slice(0, 3).toUpperCase()} ${a.n} · ${k(a.cv)}`, () => clickRegion(loc));
+    for (const [loc, f] of Object.entries(S.foe)) chip(loc, -1, "foe", `~${k(f.cv)}`, () => clickRegion(loc));
   }
   if (sel && mode) {                          // expected attack ratio on each highlighted target
     const att = sel.us.filter(u => sel.ids.has(u.id)).reduce((a, u) => a + u.cv, 0);
     for (const id of targets) {
-      const r = S.regions[id], f = S.foe[id]; if (!f || mode !== "move") continue;
+      const r = S.regions[id], f = S.foe[id], c = at(r); if (!f || mode !== "move" || !c) continue;
       const ratio = att / (Math.max(60, f.cv) * (S.tdef[r.t] || 1) * (r.cap ? 1.25 : 1) * (r.city ? 1 + Math.min(.3, .05 * r.city[1]) : 1));
-      const [x, y] = proj(r.x, r.y), col = ratio >= 2.5 ? "#4fdc8a" : ratio >= 1.3 ? "#ffd54a" : "#ff6b6b";
-      el("text", { x, y: y - 16, "text-anchor": "middle", fill: col, class: "fc" }, chips).textContent = "×" + ratio.toFixed(1);
+      el("text", { x: c[0], y: c[1] - 16, "text-anchor": "middle", class: "fc", fill: ratio >= 2.5 ? "#fff" : ratio >= 1.3 ? "#bdbdbd" : "#7a7a7a" }, chips)
+        .textContent = (ratio >= 2.5 ? "▲▲ ×" : ratio >= 1.3 ? "▲ ×" : "▼ ×") + ratio.toFixed(1);
     }
   }
   const rear = (groups[""] || []);
-  $("sheetRear") && $("sheetRear").remove();
   drawArrows();
   if (!sel) idleSheet(rear);
   $("save").style.display = Object.keys(pending).length ? "block" : "none";
   $("save").textContent = `Сохранить приказы (${Object.keys(pending).length})`;
 }
-function chip(loc, row, color, text, onclick) {
-  const r = S.regions[loc]; if (!r) return;
-  const [x, y] = proj(r.x, r.y), g = el("g", { class: "chip", transform: `translate(${x},${y + row * 18 - 9})` }, $("chips"));
+function chip(loc, row, kind, text, onclick) {
+  const r = S.regions[loc]; if (!r) return; const c = at(r); if (!c) return;
+  const g = el("g", { class: "chip " + kind, transform: `translate(${c[0]},${c[1] + row * 18 - 9})` }, $("chips"));
   const w = text.length * 6.6 + 12;
-  el("rect", { x: -w / 2, y: -8, width: w, height: 17, fill: color }, g);
+  el("rect", { x: -w / 2, y: -8, width: w, height: 17 }, g);
   el("text", { x: 0, y: 4, "text-anchor": "middle" }, g).textContent = text;
   g.onclick = e => { e.stopPropagation(); onclick(); };
 }
@@ -208,7 +271,8 @@ function drawArrows() {
   for (const u of S.units) {
     const o = pending[u.id] || u.o, t = o && (o.to || o.at);
     if (!t || !u.loc || t === u.loc || !S.regions[t] || !S.regions[u.loc]) continue;
-    const [x1, y1] = proj(S.regions[u.loc].x, S.regions[u.loc].y), [x2, y2] = proj(S.regions[t].x, S.regions[t].y);
+    const a = at(S.regions[u.loc]), b = at(S.regions[t]); if (!a || !b) continue;
+    const [x1, y1] = a, [x2, y2] = b;
     el("path", { d: `M${x1},${y1} Q${(x1 + x2) / 2},${Math.min(y1, y2) - 30} ${x2},${y2}`,
                  class: "arrow" + (kindOf(u) !== "land" ? " air" : "") + (pending[u.id] ? " new" : "") }, ar);
   }
@@ -321,22 +385,23 @@ async function save() {
   finally { $("save").disabled = false; }
 }
 
-// ---------- pan and zoom
+// ---------- turn and zoom the globe
 (function () {
-  const svg = $("svg"), vp = $("vp"); let drag = null, pts = new Map(), pinch = null;
-  const apply = () => vp.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.s})`);
-  svg.addEventListener("wheel", e => { e.preventDefault(); const f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-    view.x = e.clientX - (e.clientX - view.x) * f; view.y = e.clientY - (e.clientY - view.y) * f; view.s *= f; apply(); }, { passive: false });
-  svg.addEventListener("pointerdown", e => { pts.set(e.pointerId, e); drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; });
+  const svg = $("svg"); let drag = null, pts = new Map(), pinch = null;
+  const zoom = f => { if (!G) return; G.R = Math.max(Math.min(innerWidth, innerHeight) * 0.28, Math.min(G.R * f, 60000)); redraw(); };
+  svg.addEventListener("wheel", e => { e.preventDefault(); zoom(Math.exp(-Math.max(-300, Math.min(300, e.deltaY)) * 0.002)); }, { passive: false });
+  svg.addEventListener("pointerdown", e => { pts.set(e.pointerId, e); drag = { x: e.clientX, y: e.clientY, moved: false }; });
   svg.addEventListener("pointermove", e => {
-    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e);
+    if (!pts.has(e.pointerId) || !G) return; pts.set(e.pointerId, e);
     if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      if (pinch) { const f = d / pinch; const cx = (a.clientX + b.clientX) / 2, cy = (a.clientY + b.clientY) / 2;
-        view.x = cx - (cx - view.x) * f; view.y = cy - (cy - view.y) * f; view.s *= f; apply(); } pinch = d; return; }
-    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) drag.moved = true;
-      if (drag.moved) { view.x = drag.vx + dx; view.y = drag.vy + dy; apply(); } }
+      if (pinch) zoom(d / pinch); pinch = d; if (drag) drag.moved = true; return; }
+    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+      drag.moved = true; drag.x = e.clientX; drag.y = e.clientY;
+      G.lon -= dx / G.R / RAD;
+      G.lat = Math.max(-85, Math.min(85, G.lat + dy / G.R / RAD)); redraw(); }
   });
-  const up = e => { pts.delete(e.pointerId); pinch = null; if (pts.size === 0) drag = null; };
+  const up = e => { pts.delete(e.pointerId); pinch = null; if (pts.size === 0) setTimeout(() => drag = null, 0); };
   svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
   svg.addEventListener("click", e => { if (drag && drag.moved) e.stopPropagation(); }, true);
 })();
@@ -345,7 +410,7 @@ setInterval(() => { if (!S) return; const s = Math.max(0, S.war.next - Date.now(
   $("timer").textContent = `ход через ${Math.floor(s / 3600)} ч ${Math.floor(s % 3600 / 60)} мин`; }, 1000);
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b)); tab = b.dataset.tab; sel = null; mode = null; draw(); });
-$("reload").onclick = load; $("save").onclick = save;
+$("reload").onclick = load; $("home").onclick = () => { if (S) { G = null; draw(); } }; $("save").onclick = save;
 $("battles").onclick = () => {
   if (!S) return; sel = null; mode = null; draw();
   const b = S.war.last || [], s = $("sheet");
@@ -357,17 +422,23 @@ $("battles").onclick = () => {
 };
 addEventListener("resize", () => S && draw());
 async function activity() {                 // sign in through the Discord SDK; the bot checks the code and returns war tokens
+  const step = t => { $("sheet").innerHTML = `<h3>${t}</h3><div class="muted">Штаб в Discord</div>`; };
+  let where = "подключение к Discord";
   try {
+    step("Подключение к Discord…");
     const { DiscordSDK } = await import("/.proxy/sdk/@discord/embedded-app-sdk@2.5.0/es2020/embedded-app-sdk.bundle.mjs");
     const sdk = new DiscordSDK(APP_ID); await sdk.ready();
+    where = "вход через Discord"; step("Вход через Discord…");
     const { code } = await sdk.commands.authorize({ client_id: APP_ID, response_type: "code", state: "", prompt: "none", scope: ["identify"] });
+    where = "проверка входа ботом"; step("Бот проверяет вход…");
     TOKEN = code; const res = (await ask("HQAUTH")).state;
+    where = "загрузка штаба"; step("Загрузка штаба…");
     HOOK = "/.proxy/dapi" + res.hook;
     if (res.wars.length === 1) { TOKEN = res.wars[0].t; return load(); }
     const s = $("sheet"); s.innerHTML = "<h3>Выберите войну</h3>";
     for (const w of res.wars) { const b = document.createElement("button"); b.className = "btn blue"; b.style.margin = "6px 0"; b.textContent = w.n;
       b.onclick = () => { TOKEN = w.t; load(); }; s.appendChild(b); }
-  } catch (e) { fatal("Штаб недоступен: " + e.message); }
+  } catch (e) { fatal(`Штаб недоступен (${where}): ${e && e.message || e}`); }
 }
 if (ACT) activity();
 else if (!TOKEN || !HOOK.startsWith("https://discord.com/api/webhooks/")) fatal("Откройте штаб по ссылке из бота: !war → война → «Открыть Штаб».");
