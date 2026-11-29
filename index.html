@@ -73,7 +73,12 @@
 <div id="err"></div>
 <script>
 "use strict";
-const Q = new URLSearchParams(location.search), TOKEN = Q.get("t") || "", HOOK = decodeURIComponent(location.hash.slice(1));
+const Q = new URLSearchParams(location.search), ACT = Q.has("frame_id"), APP_ID = "1576314020724744223";
+// Discord Activity: requests go through the app's URL mappings (/dapi → discord.com/api, /cdn → cdn.discordapp.com).
+// The sign-in webhook below is public on purpose: the bot only accepts "HQAUTH <oauth code>" there.
+const AUTH_HOOK = "/.proxy/dapi/webhooks/1576526119455170690/lNCyYYrbAcBGdOQfbvmo9T9U2gvjxi-iWSuV2jWJJTgs0gLiSI5U6OJI5IEzZJ0qE1PL";
+let TOKEN = Q.get("t") || "", HOOK = ACT ? AUTH_HOOK : decodeURIComponent(location.hash.slice(1));
+const viaProxy = u => ACT ? u.replace("https://cdn.discordapp.com", "/.proxy/cdn").replace("https://media.discordapp.net", "/.proxy/cdn") : u;
 const $ = id => document.getElementById(id);
 let S = null, tab = "land", sel = null, pending = {}, mode = null;
 const TERR = { plain:"#6f8f4e", desert:"#b89a5a", forest:"#3f6b3a", hills:"#7f7a4a", tundra:"#8aa0a6", jungle:"#2f5e3a", mountain:"#7d6e62", urban:"#8a8f99" };
@@ -101,7 +106,7 @@ async function ask(kind, payload) {           // post through the webhook, wait 
     const m = await g.json();
     if (m.content.startsWith("HQERR")) throw new Error(m.content.slice(6));
     if (m.content.startsWith("HQOK") && m.attachments && m.attachments.length) {
-      const st = await (await fetch(m.attachments[0].url)).json();
+      const st = await (await fetch(viaProxy(m.attachments[0].url))).json();
       return { text: m.content, state: st };
     }
   }
@@ -351,7 +356,21 @@ $("battles").onclick = () => {
     + (S.cities || []).map(x => `<div class="bt"><span>🏙 ${(S.regions[x[0]] || {}).city ? S.regions[x[0]].city[0] : x[0]}</span><span class="muted">удар по городу · мораль −${x[2]}</span></div>`).join("");
 };
 addEventListener("resize", () => S && draw());
-if (!TOKEN || !HOOK.startsWith("https://discord.com/api/webhooks/")) fatal("Откройте штаб по ссылке из бота: !war → война → «Открыть Штаб».");
+async function activity() {                 // sign in through the Discord SDK; the bot checks the code and returns war tokens
+  try {
+    const { DiscordSDK } = await import("/.proxy/sdk/@discord/embedded-app-sdk@2.5.0/es2020/embedded-app-sdk.bundle.mjs");
+    const sdk = new DiscordSDK(APP_ID); await sdk.ready();
+    const { code } = await sdk.commands.authorize({ client_id: APP_ID, response_type: "code", state: "", prompt: "none", scope: ["identify"] });
+    TOKEN = code; const res = (await ask("HQAUTH")).state;
+    HOOK = "/.proxy/dapi" + res.hook;
+    if (res.wars.length === 1) { TOKEN = res.wars[0].t; return load(); }
+    const s = $("sheet"); s.innerHTML = "<h3>Выберите войну</h3>";
+    for (const w of res.wars) { const b = document.createElement("button"); b.className = "btn blue"; b.style.margin = "6px 0"; b.textContent = w.n;
+      b.onclick = () => { TOKEN = w.t; load(); }; s.appendChild(b); }
+  } catch (e) { fatal("Штаб недоступен: " + e.message); }
+}
+if (ACT) activity();
+else if (!TOKEN || !HOOK.startsWith("https://discord.com/api/webhooks/")) fatal("Откройте штаб по ссылке из бота: !war → война → «Открыть Штаб».");
 else load();
 </script>
 </body>
